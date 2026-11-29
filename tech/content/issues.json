@@ -616,5 +616,27 @@
       "technical-explainer"
     ],
     "publishedAt": "2026-11-28T02:57:00.055Z"
+  },
+  {
+    "id": "note-2026-11-29-two-bone-ik-reach",
+    "slug": "two-bone-ik-reach",
+    "title": "손은 손잡이에 닿았는데 왜 팔꿈치가 뒤집힐까요?",
+    "description": "두 뼈의 길이와 손목 목표가 주어졌을 때 팔꿈치 후보가 여러 개 생기는 이유와 도달 거리의 제한을 설명합니다.",
+    "question": "손은 손잡이에 닿았는데 왜 팔꿈치가 뒤집힐까요?",
+    "summary": "길이 5와 3인 두 뼈에서 목표 거리 4의 팔꿈치 후보를 계산하고 거리 1과 10의 도달 제한, C++17 위치 계산 및 Unreal Two Bone IK의 굽힘 기준을 연결합니다.",
+    "date": "2026-11-29",
+    "status": "scheduled",
+    "publishAt": "2026-11-29T11:57:00+09:00",
+    "source": "content/issues/note-2026-11-29-two-bone-ik-reach.md",
+    "assetDirectory": "assets/issues/note-2026-11-29-two-bone-ik-reach",
+    "coverImage": "elbow-intersections.svg",
+    "format": "기술 해설",
+    "tags": [
+      "animation",
+      "two-bone-ik",
+      "cpp",
+      "unreal-engine",
+      "technical-explainer"
+    ]
   }
 ]

@@ -747,5 +747,18 @@
       "reliable channels",
       "메시지 순서 보장"
     ]
+  },
+  {
+    "id": "two-bone-ik",
+    "group": "기법·원리",
+    "ko": "두 뼈 역기구학",
+    "en": "Two-bone Inverse Kinematics",
+    "aliases": [
+      "투 본 IK",
+      "Two Bone IK",
+      "역운동학",
+      "two-bone inverse kinematics",
+      "analytic IK"
+    ]
   }
 ]

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="570" viewBox="0 0 760 570">
+<rect width="760" height="570" rx="16" fill="#080f17"/>
+<rect x="20" y="62" width="720" height="453" rx="12" fill="#13202c"/>
+<g font-family="sans-serif"><text x="30" y="40" font-size="24" fill="#f3f0e8">두 원의 교점: 같은 손목, 다른 팔꿈치</text>
+<g fill="none" stroke="#a2afab" stroke-width="1.5" stroke-dasharray="6 5"><circle cx="280" cy="289" r="200"/><circle cx="440" cy="289" r="120"/></g>
+<line x1="65" y1="289" x2="695" y2="289" stroke="#a2afab" stroke-width="1" opacity="0.5"/>
+<path d="M280 289 L440 169 L440 289" fill="none" stroke="#d9eea6" stroke-width="5" stroke-linejoin="round"/>
+<path d="M280 289 L440 409 L440 289" fill="none" stroke="#a2afab" stroke-width="4" stroke-dasharray="9 6" stroke-linejoin="round"/>
+<g fill="#f3f0e8"><circle cx="280" cy="289" r="7"/><circle cx="440" cy="289" r="7"/></g><circle cx="440" cy="169" r="7" fill="#d9eea6"/><circle cx="440" cy="409" r="7" fill="#a2afab"/>
+<g font-size="19" fill="#f3f0e8"><text x="196" y="318">A (0, 0)</text><text x="454" y="282">T (4, 0)</text><text x="327" y="211">5</text><text x="452" y="226">3</text></g>
+<g font-size="19"><text x="455" y="158" fill="#d9eea6">B (4, 3)</text><text x="455" y="435" fill="#a2afab">B (4, -3)</text></g>
+<line x1="36" y1="542" x2="76" y2="542" stroke="#d9eea6" stroke-width="4"/><text x="86" y="548" fill="#f3f0e8" font-size="17">양의 굽힘</text><line x1="235" y1="542" x2="275" y2="542" stroke="#a2afab" stroke-width="4" stroke-dasharray="8 5"/><text x="285" y="548" fill="#a2afab" font-size="17">음의 굽힘</text><text x="542" y="548" fill="#a2afab" font-size="16">40px = 1 단위</text></g></svg>
