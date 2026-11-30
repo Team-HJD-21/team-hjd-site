@@ -760,5 +760,18 @@
       "two-bone inverse kinematics",
       "analytic IK"
     ]
+  },
+  {
+    "id": "bounding-volumes",
+    "group": "기법·원리",
+    "ko": "경계 볼륨",
+    "en": "Bounding Volumes",
+    "aliases": [
+      "경계 상자",
+      "AABB",
+      "축 정렬 경계 상자",
+      "bounding box",
+      "bounds"
+    ]
   }
 ]
