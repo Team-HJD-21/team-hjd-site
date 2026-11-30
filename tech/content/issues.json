@@ -647,7 +647,7 @@
     "question": "바람에 흔들리는 풀은 왜 화면 가장자리에서 갑자기 사라질까요?",
     "summary": "화면 경계 x=5에서 원래 범위 5.2~5.8과 변형 가능 범위 4.6~6.4를 비교하고, 평면과 AABB 검사 및 Unity localBounds 설정을 연결합니다.",
     "date": "2026-11-30",
-    "status": "scheduled",
+    "status": "published",
     "publishAt": "2026-11-30T11:57:00+09:00",
     "source": "content/issues/note-2026-11-30-shader-displacement-culling-bounds.md",
     "assetDirectory": "assets/issues/note-2026-11-30-shader-displacement-culling-bounds",
@@ -661,6 +661,7 @@
       "unity",
       "csharp",
       "technical-explainer"
-    ]
+    ],
+    "publishedAt": "2026-11-30T02:57:00.047Z"
   }
 ]
