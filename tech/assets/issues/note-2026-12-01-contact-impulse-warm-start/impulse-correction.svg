@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="560" viewBox="0 0 960 560">
+<rect width="960" height="560" rx="18" fill="#080f17"/>
+<g font-family="sans-serif">
+<text x="40" y="48" fill="#f3f0e8" font-size="27" font-weight="bold">1 kg box · accumulated normal impulse</text>
+<text x="40" y="82" fill="#a2afab" font-size="20">Positive direction: upward · no friction, rotation or bounce</text>
+<g fill="#13202c"><rect x="40" y="110" width="270" height="270" rx="12"/><rect x="345" y="110" width="270" height="270" rx="12"/><rect x="650" y="110" width="270" height="270" rx="12"/></g>
+<g fill="#f3f0e8" font-size="22" text-anchor="middle"><text x="175" y="145">1. Before warm start</text><text x="480" y="145">2. Cached impulse</text><text x="785" y="145">3. Correct total</text></g>
+<g fill="none" stroke="#a2afab" stroke-width="3"><path d="M70 298H280M375 298H585M680 298H890"/><rect x="140" y="228" width="70" height="70" rx="5"/><rect x="445" y="228" width="70" height="70" rx="5"/><rect x="750" y="228" width="70" height="70" rx="5"/></g>
+<g stroke="#d9eea6" fill="#d9eea6" stroke-width="3"><path d="M175 179V218"/><path d="M168 207L175 218L182 207Z"/><path d="M480 218V179"/><path d="M473 190L480 179L487 190Z"/><circle cx="785" cy="198" r="7"/></g>
+<g font-size="21" text-anchor="middle" fill="#d9eea6"><text x="175" y="334">v = -1.0 m/s</text><text x="480" y="334">v = +0.5 m/s</text><text x="785" y="334">v = 0.0 m/s</text></g>
+<g font-size="20" text-anchor="middle" fill="#f3f0e8"><text x="175" y="361">J = 0.0 N·s</text><text x="480" y="361">J = 1.5 N·s</text><text x="785" y="361">J = 1.0 N·s</text></g>
+<g fill="#a2afab" stroke="#a2afab" stroke-width="2"><path d="M311 244H343"/><path d="M335 238L343 244L335 250Z"/><path d="M616 244H648"/><path d="M640 238L648 244L640 250Z"/></g>
+<rect x="40" y="405" width="880" height="115" rx="12" fill="#13202c"/>
+<text x="65" y="443" fill="#d9eea6" font-size="23">Applied increment = -0.5 N·s</text>
+<text x="65" y="475" fill="#f3f0e8" font-size="20">1.5 - 0.5 = 1.0 N·s (total remains nonnegative)</text>
+<text x="65" y="503" fill="#a2afab" font-size="18">Clamping each increment instead leaves v = +0.5 m/s.</text>
+</g>
+</svg>

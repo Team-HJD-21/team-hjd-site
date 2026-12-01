@@ -773,5 +773,18 @@
       "bounding box",
       "bounds"
     ]
+  },
+  {
+    "id": "contact-impulse-warm-start",
+    "group": "기법·원리",
+    "ko": "접촉 충격량 웜 스타팅",
+    "en": "Contact Impulse Warm Starting",
+    "aliases": [
+      "웜 스타트",
+      "누적 충격량",
+      "warm starting",
+      "accumulated impulse",
+      "sequential impulses"
+    ]
   }
 ]

@@ -663,5 +663,27 @@
       "technical-explainer"
     ],
     "publishedAt": "2026-11-30T02:57:00.047Z"
+  },
+  {
+    "id": "note-2026-12-01-contact-impulse-warm-start",
+    "slug": "contact-impulse-warm-start",
+    "title": "바닥에 놓인 상자는 왜 충돌 힘을 기억할까요?",
+    "description": "접촉 솔버가 이전 충격량을 기억하는 이유와 누적 충격량 제한이 과한 초기 추정값을 되돌리는 원리를 설명합니다.",
+    "question": "바닥에 놓인 상자는 왜 충돌 힘을 기억할까요?",
+    "summary": "질량 1kg의 상자에 1.5 N·s를 먼저 적용한 뒤 0.5 N·s를 되돌리는 예제와 C++17 참조 코드, Box2D 웜 스타팅 설정을 연결합니다.",
+    "date": "2026-12-01",
+    "status": "scheduled",
+    "publishAt": "2026-12-01T11:57:00+09:00",
+    "source": "content/issues/note-2026-12-01-contact-impulse-warm-start.md",
+    "assetDirectory": "assets/issues/note-2026-12-01-contact-impulse-warm-start",
+    "coverImage": "impulse-correction.svg",
+    "format": "기술 해설",
+    "tags": [
+      "physics",
+      "engine-internals",
+      "contact-impulse-warm-start",
+      "cpp",
+      "technical-explainer"
+    ]
   }
 ]
