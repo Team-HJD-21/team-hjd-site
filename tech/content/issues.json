@@ -672,7 +672,7 @@
     "question": "바닥에 놓인 상자는 왜 충돌 힘을 기억할까요?",
     "summary": "질량 1kg의 상자에 1.5 N·s를 먼저 적용한 뒤 0.5 N·s를 되돌리는 예제와 C++17 참조 코드, Box2D 웜 스타팅 설정을 연결합니다.",
     "date": "2026-12-01",
-    "status": "scheduled",
+    "status": "published",
     "publishAt": "2026-12-01T11:57:00+09:00",
     "source": "content/issues/note-2026-12-01-contact-impulse-warm-start.md",
     "assetDirectory": "assets/issues/note-2026-12-01-contact-impulse-warm-start",
@@ -684,6 +684,7 @@
       "contact-impulse-warm-start",
       "cpp",
       "technical-explainer"
-    ]
+    ],
+    "publishedAt": "2026-12-01T02:57:00.055Z"
   }
 ]
