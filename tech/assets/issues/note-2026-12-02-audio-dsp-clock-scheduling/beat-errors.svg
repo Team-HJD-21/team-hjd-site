@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="420" viewBox="0 0 800 420">
+<rect width="800" height="420" fill="#080f17"/>
+<rect x="24" y="70" width="752" height="300" rx="12" fill="#13202c"/>
+<g font-family="sans-serif" fill="#f3f0e8">
+<text x="32" y="38" font-size="24" font-weight="bold">Beat timing error</text>
+<text x="32" y="58" font-size="13" fill="#a2afab">120 BPM / hypothetical 16 ms update interval</text>
+<line x1="180" y1="103" x2="180" y2="330" stroke="#a2afab" opacity="0.24"/><text x="180" y="351" font-size="14" text-anchor="middle" fill="#a2afab">0 ms</text>
+<line x1="310" y1="103" x2="310" y2="330" stroke="#a2afab" opacity="0.24"/><text x="310" y="351" font-size="14" text-anchor="middle" fill="#a2afab">10 ms</text>
+<line x1="440" y1="103" x2="440" y2="330" stroke="#a2afab" opacity="0.24"/><text x="440" y="351" font-size="14" text-anchor="middle" fill="#a2afab">20 ms</text>
+<line x1="570" y1="103" x2="570" y2="330" stroke="#a2afab" opacity="0.24"/><text x="570" y="351" font-size="14" text-anchor="middle" fill="#a2afab">30 ms</text>
+<line x1="700" y1="103" x2="700" y2="330" stroke="#a2afab" opacity="0.24"/><text x="700" y="351" font-size="14" text-anchor="middle" fill="#a2afab">40 ms</text>
+<text x="43" y="143" font-size="16">Beat 1</text>
+<rect x="180" y="112" width="156" height="22" rx="3" fill="#a2afab"/><text x="344" y="129" font-size="14">12</text>
+<rect x="180" y="140" width="156" height="22" rx="3" fill="#d9eea6"/><text x="344" y="157" font-size="14">12</text>
+<text x="43" y="218" font-size="16">Beat 2</text>
+<rect x="180" y="187" width="312" height="22" rx="3" fill="#a2afab"/><text x="500" y="204" font-size="14">24</text>
+<rect x="180" y="215" width="104" height="22" rx="3" fill="#d9eea6"/><text x="292" y="232" font-size="14">8</text>
+<text x="43" y="293" font-size="16">Beat 3</text>
+<rect x="180" y="262" width="468" height="22" rx="3" fill="#a2afab"/><text x="656" y="279" font-size="14">36</text>
+<rect x="180" y="290" width="52" height="22" rx="3" fill="#d9eea6"/><text x="240" y="307" font-size="14">4</text>
+<rect x="42" y="389" width="18" height="12" fill="#a2afab"/><text x="69" y="400" font-size="14">Previous call + period</text>
+<rect x="400" y="389" width="18" height="12" fill="#d9eea6"/><text x="427" y="400" font-size="14">Fixed origin + beat index</text>
+</g></svg>

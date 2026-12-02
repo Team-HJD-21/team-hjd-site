@@ -786,5 +786,29 @@
       "accumulated impulse",
       "sequential impulses"
     ]
+  },
+  {
+    "id": "game-audio",
+    "group": "분야",
+    "ko": "게임 오디오",
+    "en": "Game Audio",
+    "aliases": [
+      "게임 사운드",
+      "게임 음향",
+      "audio programming"
+    ]
+  },
+  {
+    "id": "dsp-clock-scheduling",
+    "group": "기법·원리",
+    "ko": "DSP 시계 예약",
+    "en": "DSP Clock Scheduling",
+    "aliases": [
+      "샘플 단위 예약",
+      "오디오 재생 예약",
+      "sample-accurate scheduling",
+      "audio clock",
+      "PlayScheduled"
+    ]
   }
 ]
