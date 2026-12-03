@@ -718,7 +718,7 @@
     "question": "GPU가 아직 그리는 중인데 다음 프레임의 데이터를 써도 될까요?",
     "summary": "CPU 4ms와 GPU 8ms의 가상 시간표를 따라가며 두 프레임 슬롯의 안전한 재사용과 Vulkan의 표시 세마포어 수명까지 살펴봅니다.",
     "date": "2026-12-03",
-    "status": "scheduled",
+    "status": "published",
     "publishAt": "2026-12-03T11:57:00+09:00",
     "source": "content/issues/note-2026-12-03-frames-in-flight-resource-reuse.md",
     "assetDirectory": "assets/issues/note-2026-12-03-frames-in-flight-resource-reuse",
@@ -732,6 +732,7 @@
       "vulkan",
       "cpp",
       "technical-explainer"
-    ]
+    ],
+    "publishedAt": "2026-12-03T02:57:00.067Z"
   }
 ]
