@@ -810,5 +810,26 @@
       "audio clock",
       "PlayScheduled"
     ]
+  },
+  {
+    "id": "frames-in-flight",
+    "group": "기법·원리",
+    "ko": "진행 중인 프레임",
+    "en": "Frames in Flight",
+    "aliases": [
+      "프레임 슬롯",
+      "Frame Slot",
+      "프레임 병렬 처리"
+    ]
+  },
+  {
+    "id": "vulkan",
+    "group": "엔진·언어",
+    "ko": "Vulkan",
+    "en": "Vulkan",
+    "aliases": [
+      "벌컨",
+      "Vulkan API"
+    ]
   }
 ]

@@ -709,5 +709,29 @@
       "technical-explainer"
     ],
     "publishedAt": "2026-12-02T02:57:00.068Z"
+  },
+  {
+    "id": "note-2026-12-03-frames-in-flight-resource-reuse",
+    "slug": "frames-in-flight-resource-reuse",
+    "title": "GPU가 아직 그리는 중인데 다음 프레임의 데이터를 써도 될까요?",
+    "description": "GPU가 읽는 프레임 데이터를 덮어쓰지 않으면서 CPU와 GPU의 작업을 겹치는 프레임 슬롯과 펜스의 원리를 알아봅니다.",
+    "question": "GPU가 아직 그리는 중인데 다음 프레임의 데이터를 써도 될까요?",
+    "summary": "CPU 4ms와 GPU 8ms의 가상 시간표를 따라가며 두 프레임 슬롯의 안전한 재사용과 Vulkan의 표시 세마포어 수명까지 살펴봅니다.",
+    "date": "2026-12-03",
+    "status": "scheduled",
+    "publishAt": "2026-12-03T11:57:00+09:00",
+    "source": "content/issues/note-2026-12-03-frames-in-flight-resource-reuse.md",
+    "assetDirectory": "assets/issues/note-2026-12-03-frames-in-flight-resource-reuse",
+    "coverImage": "frame-overlap.svg",
+    "format": "기술 해설",
+    "tags": [
+      "rendering",
+      "optimization",
+      "memory-management",
+      "frames-in-flight",
+      "vulkan",
+      "cpp",
+      "technical-explainer"
+    ]
   }
 ]
