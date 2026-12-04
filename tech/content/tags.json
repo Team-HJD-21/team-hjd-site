@@ -831,5 +831,29 @@
       "벌컨",
       "Vulkan API"
     ]
+  },
+  {
+    "id": "behavior-trees",
+    "group": "기법·원리",
+    "ko": "행동 트리",
+    "en": "Behavior Trees",
+    "aliases": [
+      "비헤이비어 트리",
+      "행동트리",
+      "Behavior Tree",
+      "BT"
+    ]
+  },
+  {
+    "id": "observer-aborts",
+    "group": "기법·원리",
+    "ko": "관찰자 중단",
+    "en": "Observer Aborts",
+    "aliases": [
+      "관찰자 중단 조건",
+      "데코레이터 중단",
+      "Observer Abort",
+      "Blackboard observer"
+    ]
   }
 ]

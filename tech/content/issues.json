@@ -734,5 +734,28 @@
       "technical-explainer"
     ],
     "publishedAt": "2026-12-03T02:57:00.067Z"
+  },
+  {
+    "id": "note-2026-12-04-behavior-tree-observer-aborts",
+    "slug": "behavior-tree-observer-aborts",
+    "title": "순찰 중인 적은 왜 플레이어를 발견하고도 계속 걸어갈까요?",
+    "description": "행동 트리에서 시야 조건이 바뀌어도 순찰이 계속되는 이유와 관찰자 중단의 범위를 알아봅니다.",
+    "question": "순찰 중인 적은 왜 플레이어를 발견하고도 계속 걸어갈까요?",
+    "summary": "250ms와 750ms의 시야 변화를 따라가며 순찰과 추격의 중단 방향, 조건 평가 횟수, Unreal의 Blackboard와 Observer Aborts 설정을 살펴봅니다.",
+    "date": "2026-12-04",
+    "status": "scheduled",
+    "publishAt": "2026-12-04T11:57:00+09:00",
+    "source": "content/issues/note-2026-12-04-behavior-tree-observer-aborts.md",
+    "assetDirectory": "assets/issues/note-2026-12-04-behavior-tree-observer-aborts",
+    "coverImage": "observer-aborts.svg",
+    "format": "기술 해설",
+    "tags": [
+      "game-ai",
+      "behavior-trees",
+      "observer-aborts",
+      "unreal-engine",
+      "cpp",
+      "technical-explainer"
+    ]
   }
 ]
