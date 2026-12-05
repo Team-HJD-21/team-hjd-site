@@ -855,5 +855,18 @@
       "Observer Abort",
       "Blackboard observer"
     ]
+  },
+  {
+    "id": "astc-texture-compression",
+    "group": "기법·원리",
+    "ko": "ASTC 텍스처 압축",
+    "en": "ASTC Texture Compression",
+    "aliases": [
+      "ASTC",
+      "블록 압축",
+      "텍스처 압축",
+      "Adaptive Scalable Texture Compression",
+      "block compression"
+    ]
   }
 ]
