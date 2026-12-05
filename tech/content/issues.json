@@ -767,7 +767,7 @@
     "question": "PNG는 작은데 왜 텍스처가 메모리에서 커질까요?",
     "summary": "1,024×1,024 텍스처의 RGBA32와 ASTC 4×4·6×6·8×8 전체 밉 체인을 비교하고 Unity의 플랫폼별 포맷 선택을 살펴봅니다.",
     "date": "2026-12-05",
-    "status": "scheduled",
+    "status": "published",
     "publishAt": "2026-12-05T11:57:00+09:00",
     "source": "content/issues/note-2026-12-05-astc-texture-block-memory.md",
     "assetDirectory": "assets/issues/note-2026-12-05-astc-texture-block-memory",
@@ -781,6 +781,7 @@
       "unity",
       "cpp",
       "technical-explainer"
-    ]
+    ],
+    "publishedAt": "2026-12-05T02:57:00.064Z"
   }
 ]
