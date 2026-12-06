@@ -868,5 +868,19 @@
       "Adaptive Scalable Texture Compression",
       "block compression"
     ]
+  },
+  {
+    "id": "profiler-sample-hierarchy",
+    "group": "기법·원리",
+    "ko": "프로파일러 샘플 계층",
+    "en": "Profiler Sample Hierarchy",
+    "aliases": [
+      "포함 시간",
+      "자체 시간",
+      "Inclusive Time",
+      "Exclusive Time",
+      "Self Time",
+      "ProfilerMarker"
+    ]
   }
 ]

@@ -783,5 +783,29 @@
       "technical-explainer"
     ],
     "publishedAt": "2026-12-05T02:57:00.064Z"
+  },
+  {
+    "id": "note-2026-12-06-profiler-inclusive-self-time",
+    "slug": "profiler-inclusive-self-time",
+    "title": "10ms짜리 함수와 5ms짜리 함수를 더하면 왜 15ms가 아닐까요?",
+    "description": "CPU 프로파일러의 Total과 Self가 다른 이유를 10ms짜리 AI 갱신 시간선으로 알아보고 Unity의 ProfilerMarker와 스레드별 분석으로 연결합니다.",
+    "question": "10ms짜리 함수와 5ms짜리 함수를 더하면 왜 15ms가 아닐까요?",
+    "summary": "부모 샘플의 포함 시간에서 직접 자식 샘플의 시간을 빼면 자체 시간이 남습니다. 호출 횟수와 스레드의 겹친 실행 구간을 구분하여 최적화 대상을 찾는 방법을 살펴봅니다.",
+    "date": "2026-12-06",
+    "status": "scheduled",
+    "publishAt": "2026-12-06T11:57:00+09:00",
+    "source": "content/issues/note-2026-12-06-profiler-inclusive-self-time.md",
+    "assetDirectory": "assets/issues/note-2026-12-06-profiler-inclusive-self-time",
+    "coverImage": "sample-timeline.svg",
+    "format": "기술 해설",
+    "tags": [
+      "tools",
+      "optimization",
+      "profiling",
+      "unity",
+      "csharp",
+      "profiler-sample-hierarchy",
+      "technical-explainer"
+    ]
   }
 ]
