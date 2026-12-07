@@ -71,9 +71,12 @@ export function page({ title, description, path = '/', active, content, math = f
   <script>document.documentElement.dataset.theme='dark';try{const t=localStorage.getItem('frame-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
   <link rel="stylesheet" href="/assets/teamhjd.css?v=${assetVersion}">
   <link rel="stylesheet" href="/assets/styles.css?v=${assetVersion}">
+  ${active === 'tags' ? `<link rel="stylesheet" href="/assets/search-rails.css?v=${assetVersion}">` : ''}
+  ${active === 'concepts' ? `<link rel="stylesheet" href="/assets/concept-graph.css?v=${assetVersion}">` : ''}
   ${math ? '<link rel="stylesheet" href="/assets/vendor/katex/katex.min.css">' : ''}
   <script src="/assets/app.js?v=${assetVersion}" defer></script>
   ${active === 'tags' ? `<script type="module" src="/assets/search-ui.js?v=${assetVersion}"></script>` : ''}
+  ${active === 'concepts' ? `<script type="module" src="/assets/concept-graph.js?v=${assetVersion}"></script>` : ''}
 </head>
 <body id="page-top">
   <a class="skip-link" href="#main-content">본문으로 건너뛰기</a>
@@ -82,6 +85,7 @@ export function page({ title, description, path = '/', active, content, math = f
     <nav class="site-nav" aria-label="주 메뉴">
       <a href="/"${active === 'index' ? ' aria-current="page"' : ''}>글 목록</a>
       <a href="/tags/"${active === 'tags' ? ' aria-current="page"' : ''}>글 탐색</a>
+      <a href="/concepts/"${active === 'concepts' ? ' aria-current="page"' : ''}>개념 그래프</a>
       <a class="nav-subscribe" href="/subscribe/"${active === 'subscribe' ? ' aria-current="page"' : ''}>구독하기</a>
       <button class="theme-toggle" type="button" aria-label="화면 색상 바꾸기" title="화면 색상 바꾸기" data-theme-toggle>
         <svg class="theme-icon" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor" stroke="none"/></svg>
@@ -95,7 +99,7 @@ export function page({ title, description, path = '/', active, content, math = f
     <div class="image-dialog-viewport"><img alt="" data-image-full></div>
     <p class="image-dialog-caption" data-image-caption></p>
   </dialog>
-  ${data ? `<script type="application/json" id="content-index">${safeJson(data)}</script>` : ''}
+  ${data ? `<script type="application/json" id="${active === 'concepts' ? 'concept-index' : 'content-index'}">${safeJson(data)}</script>` : ''}
 </body>
 </html>
 `;
@@ -148,20 +152,16 @@ export function subscribeContent() {
 export function searchContent(issues, tags) {
   return `<div class="archive-shell search-shell" data-search-page>
     <header class="archive-heading"><h1>글 탐색</h1></header>
-    <form class="search-form" action="/tags/" method="get" role="search">
+    <form class="search-form" action="/tags/" method="get" role="search" hidden>
       <label for="tag-query">검색어</label>
       <div class="search-row"><input id="tag-query" type="search" name="q" maxlength="120" autocomplete="off" placeholder="제목, 키워드, 코드 언어"><button class="search-submit" type="submit">검색</button></div>
     </form>
+    <div class="search-rails" role="region" aria-label="태그 필터" data-search-facets hidden></div>
     <div class="search-active" data-search-active hidden>
       <ul class="search-chips" aria-label="선택한 필터" data-search-chips></ul>
       <button class="search-text-button" type="button" data-search-reset>필터 초기화</button>
     </div>
     <div class="search-layout">
-      <details class="search-filters" data-search-filter-panel hidden>
-        <summary>필터 <span data-search-filter-count></span></summary>
-        <div class="search-facet-groups" data-search-facets></div>
-        <button class="search-submit search-show-results" type="button" data-search-show-results>글 보기</button>
-      </details>
       <section class="search-list" aria-label="검색 결과">
         <p id="search-count" class="archive-count" role="status" tabindex="-1">글 ${issues.length}편</p>
         <div class="search-results" data-search-results>${issues.map((issue) => `<div data-search-item="${escapeHtml(issue.id)}">${issueCard(issue, tags)}</div>`).join('')}</div>
@@ -173,6 +173,26 @@ export function searchContent(issues, tags) {
         <button class="search-more" type="button" data-search-more hidden>글 더 보기</button>
       </section>
     </div>
+  </div>`;
+}
+
+export function conceptContent({ issues }) {
+  return `<div class="archive-shell concept-shell" data-concept-page>
+    <header class="archive-heading"><h1>개념 그래프</h1></header>
+    <div class="concept-viewport" role="group" aria-label="개념 그래프" hidden>
+      <div class="concept-plane"><svg class="concept-lines" aria-hidden="true"></svg><div class="concept-nodes"></div></div>
+      <div class="concept-controls" role="group" aria-label="그래프 크기">
+        <button type="button" data-zoom="out" aria-label="축소">−</button>
+        <button type="button" data-zoom="in" aria-label="확대">+</button>
+        <button type="button" data-zoom="fit">맞춤</button>
+      </div>
+    </div>
+    <section class="concept-list" aria-labelledby="concept-list-title">
+      <nav class="concept-path" aria-label="현재 개념 경로"></nav>
+      <div class="concept-list-heading"><h2 id="concept-list-title" data-concept-heading>관련 노트</h2><p data-concept-count role="status">${issues.length}편</p></div>
+      <div data-concept-reading>${issues.map(issue => `<article><time datetime="${escapeHtml(issue.date)}">${formatDate(issue.date)}</time><h3><a href="${issuePath(issue)}">${escapeHtml(issue.title)}</a></h3><p>${escapeHtml(issue.description)}</p></article>`).join('')}</div>
+      <button class="concept-more" type="button" data-concept-more hidden>글 더 보기</button>
+    </section>
   </div>`;
 }
 

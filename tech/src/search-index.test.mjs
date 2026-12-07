@@ -39,15 +39,14 @@ test('search indexes titles, summaries, aliases and fenced languages without ind
   assert.deepEqual(find('C++'), ['shader-unreal', 'cpp-lighting']);
 });
 
-test('general facets use OR within their group while specific tags and different groups narrow the result', () => {
+test('every selected tag narrows the result, including tags from the same group', () => {
   const search = createNoteSearch(buildSearchIndex(issues, tags, documents));
   const find = (...selected) => search.find({ query: '', tags: selected });
   assert.deepEqual(find('rendering', 'unity'), ['normals-unity']);
-  assert.deepEqual(find('rendering', 'unity', 'unreal'), ['normals-unity', 'shader-unreal']);
+  assert.deepEqual(find('rendering', 'unity', 'unreal'), []);
   assert.deepEqual(find('rendering', 'normals', 'shaders'), ['normals-unity']);
-  assert.deepEqual(find('rendering', 'unity', 'code-hlsl', 'cpp'), ['normals-unity']);
-  assert.equal(search.countFor(search.tagById.get('unreal'), { query: '모델', tags: ['rendering', 'unity'] }), 0);
-  assert.equal(search.countFor(search.tagById.get('unreal'), { query: '', tags: ['rendering', 'unity'] }), 1);
+  assert.deepEqual(find('rendering', 'unity', 'code-hlsl', 'code-python'), ['normals-unity']);
+  assert.deepEqual(find('rendering', 'unity', 'code-hlsl', 'cpp'), []);
 });
 
 test('existing q URLs and repeated tag IDs preserve C++ and restore valid selections only', () => {

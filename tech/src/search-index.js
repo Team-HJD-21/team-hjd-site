@@ -21,14 +21,6 @@ const plainText = new Set(['text', 'txt', 'plain', 'plaintext', 'console', 'outp
 const normalize = value => value.normalize('NFKC').toLowerCase().replace(/[\s_-]+/g, '');
 const tagWords = tag => [tag.id, tag.ko, tag.en, ...(tag.aliases || [])];
 
-export const searchGroups = [
-  { id: 'topic', label: '분야', mode: 'any' },
-  { id: 'platform', label: '엔진·API', mode: 'any' },
-  { id: 'language', label: '언어', mode: 'any' },
-  { id: 'detail', label: '세부 기술', mode: 'all' },
-  { id: 'format', label: '글 유형', mode: 'any' },
-];
-
 function fencedLanguages(body = '') {
   const found = new Set();
   let fence;
@@ -101,9 +93,7 @@ export function createNoteSearch(index) {
   }));
 
   function find({ query, tags }) {
-    const groups = searchGroups.map(group => ({
-      ...group, selected: tags.filter(id => tagById.get(id)?.group === group.id),
-    })).filter(group => group.selected.length);
+    const selected = tags.filter(id => tagById.has(id));
     const phrase = normalize(query);
     const terms = query.split(/\s+/u).map(normalize).filter(Boolean);
     const includes = (keywords, term) => keywords.some(({ full, words }) =>
@@ -111,18 +101,9 @@ export function createNoteSearch(index) {
 
     return notes.filter(({ facets, keywords }) => {
       if (phrase && !includes(keywords, phrase) && !terms.every(term => includes(keywords, term))) return false;
-      return groups.every(({ mode, selected }) => mode === 'all'
-        ? selected.every(id => facets.has(id))
-        : selected.some(id => facets.has(id)));
+      return selected.every(id => facets.has(id));
     }).map(({ id }) => id);
   }
 
-  function countFor(tag, state) {
-    const group = searchGroups.find(candidate => candidate.id === tag.group);
-    // Within an OR group show the option's own count under other groups' filters.
-    const others = group.mode === 'any' ? state.tags.filter(id => tagById.get(id)?.group !== tag.group) : state.tags;
-    return find({ ...state, tags: [...new Set([...others, tag.id])] }).length;
-  }
-
-  return { tagById, find, countFor };
+  return { tagById, find };
 }

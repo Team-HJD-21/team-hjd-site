@@ -2,13 +2,15 @@
 
 매일 하나씩 알아가는 호기심 가득한 게임 개발. TeamHJD의 정식 기술 뉴스레터입니다.
 
-운영 주소는 https://tech.teamhjd.com/ 입니다. 글 목록 /, 태그 검색 /tags/, 구독 /subscribe/를 제공합니다. 글 주소는 /YYYY-MM-DD/제목-slug/이며 이전 /articles/제목-slug/은 301 이동합니다.
+운영 주소는 https://tech.teamhjd.com/ 입니다. 글 목록 /, 글 탐색 /tags/, 개념 그래프 /concepts/, 구독 /subscribe/를 제공합니다. 글 주소는 /YYYY-MM-DD/제목-slug/이며 이전 /articles/제목-slug/은 301 이동합니다.
 
 ## 작성과 빌드
 
 Node.js 22.16 이상과 Pandoc을 사용합니다. npm run validate, npm run test:content, npm run test:subscriptions, npm run build로 검사·빌드합니다. Cloudflare의 npm run build:cloudflare는 공식 Pandoc 3.13을 고정 해시로 검증해 임시 사용하며 전체 검사를 실행합니다. 산출물은 dist/입니다. Pages Functions는 functions/에서 별도 번들됩니다.
 
 본문·태그·그림은 content/와 assets/issues/에서 관리합니다. 친숙한 존댓말, 초기 원고 대비 난이도 약 8/10, 다크 모드 그림, 정식 글 원칙은 [EDITORIAL.md](docs/EDITORIAL.md)를 따릅니다. 파일 형식은 [원고 계약](docs/CONTENT_CONTRACT.md)을 읽어 주세요. 직접 만드는 그림·수치 예시는 근거와 캡션을 함께 둡니다.
+
+개념 그래프는 배포할 때 공개 글의 분야와 기법·원리 태그로 갱신됩니다. 같은 계열의 세부 개념이 세 개 이상 모이면 상위 개념에서 펼쳐 볼 수 있습니다. 그래프의 개념을 고르면 이해에 도움이 되는 공개 글을 하단에 모으고, 중심 노드를 한 번 더 누르면 상위 개념으로 돌아갑니다.
 
 ## 발행과 구독
 
