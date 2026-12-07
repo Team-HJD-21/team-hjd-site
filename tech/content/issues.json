@@ -817,7 +817,7 @@
     "question": "모델을 가로로 늘렸는데 왜 빛의 방향까지 틀어질까요?",
     "summary": "X축만 두 배로 늘린 표면에서 일반 방향 변환과 역전치 변환의 내적을 비교합니다. 조명 계산이 왜 달라지는지, Unity SRP가 역행렬을 재사용하는 이유까지 알아봅니다.",
     "date": "2026-12-07",
-    "status": "scheduled",
+    "status": "published",
     "publishAt": "2026-12-07T11:57:00+09:00",
     "source": "content/issues/note-2026-12-07-inverse-transpose-normals.md",
     "assetDirectory": "assets/issues/note-2026-12-07-inverse-transpose-normals",
@@ -830,6 +830,7 @@
       "normal-matrix",
       "unity",
       "technical-explainer"
-    ]
+    ],
+    "publishedAt": "2026-12-07T07:38:51.559Z"
   }
 ]
