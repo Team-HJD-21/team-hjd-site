@@ -36,6 +36,10 @@ for(const issueId of ids){
   onProgress:result=>console.log(JSON.stringify(result))
  });
  console.log(JSON.stringify({stage:'web_publication_verified',issueId,url:issue.url}));
+ if (process.argv.includes('--verify-web')) {
+  if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, `## 웹 공개 확인\n\n${issueId}\n${issue.url}\n`);
+  continue;
+ }
  const result=await deliverBatches(issueId,{
   expectedDate,contentVersion,tokenProvider:oidcToken,
   onResult:counts=>console.log(JSON.stringify(counts))

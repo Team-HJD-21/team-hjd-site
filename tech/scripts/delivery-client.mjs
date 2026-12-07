@@ -72,6 +72,11 @@ export async function waitForLiveIssue(issueId, {
 }
 
 const COUNT_FIELDS = ['queued', 'duplicate', 'quota', 'rejected', 'uncertain', 'cancelled', 'remaining', 'unresolved'];
+const ERROR_CODES = new Set([
+  'integration_not_configured', 'unauthorized', 'invalid_body', 'invalid_issue',
+  'publication_unavailable', 'publication_version_mismatch', 'issue_not_live',
+  'before_release_time', 'service_unavailable', 'not_found'
+]);
 function safeCounts(result, issueId) {
   if (!result || result.issueId !== issueId) throw new Error('Unexpected delivery issue ID.');
   const counts = { issueId };
@@ -108,7 +113,13 @@ export async function deliverBatches(issueId, {
     }
     let counts;
     try { counts = safeCounts(result, issueId); }
-    catch { throw new Error(`Invalid delivery result (HTTP ${response.status}). No automatic POST retry.`); }
+    catch {
+      const code = result?.error;
+      if (!response.ok && ERROR_CODES.has(code)) {
+        throw new Error(`Delivery endpoint reported ${code} (HTTP ${response.status}). Receipts are preserved.`);
+      }
+      throw new Error(`Invalid delivery result (HTTP ${response.status}). No automatic POST retry.`);
+    }
     onResult(counts); // Only allowlisted aggregate counts; never dump an API response.
     acceptedThisRun += counts.queued;
     if (!response.ok || counts.unresolved || counts.quota || counts.rejected || counts.uncertain) {

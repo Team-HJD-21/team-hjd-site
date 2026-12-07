@@ -72,13 +72,13 @@ jobs:
         if: ${{ !cancelled() && steps.node.outcome == 'success' }}
         working-directory: tech
         run: npm run test:ci
-      - name: Verify the official Pandoc bootstrap and build validated content
+      - name: Render scheduled candidates and build public content
         id: build
         if: ${{ !cancelled() && steps.content.outcome == 'success' && steps.tests.outcome == 'success' }}
         working-directory: tech
         env:
           PANDOC_PATH: /tmp/gambungi-ci-bootstrap-pandoc
-        run: npm run build:cloudflare -- --build-only
+        run: npm run build:cloudflare -- --build-only --check-scheduled
       - name: Save validated static website artifact
         id: site_artifact
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}

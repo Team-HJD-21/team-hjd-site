@@ -125,6 +125,24 @@ test('HTTP failure with aggregate counts never reports complete', async () => {
     ...deliveryOptions, fetcher: async () => Response.json(counts({ queued: 0 }), { status: 503 })
   }), /operator review/);
 });
+test('known server error codes distinguish manifest and service failures without another POST or private output', async () => {
+  for (const [code, status, reason] of [
+    ['publication_unavailable', 503, /reported publication_unavailable \(HTTP 503\)/],
+    ['publication_version_mismatch', 409, /reported publication_version_mismatch \(HTTP 409\)/],
+    ['private@example.test', 503, /^Invalid delivery result \(HTTP 503\)/]
+  ]) {
+    let calls = 0;
+    await assert.rejects(deliverBatches(scheduled.id, {
+      ...deliveryOptions,
+      fetcher: async () => {
+        calls++;
+        return Response.json({ error: code, message: 'private@example.test' }, { status });
+      },
+      onResult: () => assert.fail('error-only payload cannot become a count result')
+    }), error => reason.test(error.message) && !error.message.includes('private@example.test'));
+    assert.equal(calls, 1);
+  }
+});
 test('invalid JSON/counts/issue IDs cannot be mistaken for success or retried', async () => {
   for (const response of [
     () => new Response('bad-json'),

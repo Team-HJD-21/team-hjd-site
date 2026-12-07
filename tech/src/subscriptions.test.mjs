@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {handleSubscription,CONSENT_VERSION,SITE,verifyActionsToken} from './subscriptions.mjs';
+import {renderEmail} from './email-template.mjs';
 function database() {
  const raw=new DatabaseSync(':memory:');
  const db={raw,async exec(sql){raw.exec(sql);},async batch(statements){raw.exec('BEGIN');try{const results=[];for(const s of statements)results.push(await s.run());raw.exec('COMMIT');return results;}catch(e){raw.exec('ROLLBACK');throw e;}},prepare(sql){let args=[];const s=raw.prepare(sql);return {bind(...v){args=v;return this;},async run(){return {meta:{changes:Number(s.run(...args).changes)}};},async first(){return s.get(...args)||null;},async all(){return {results:s.all(...args)};}};}};
@@ -41,6 +42,9 @@ test('subscription requires each consent, trusted origin and complete configurat
 });
 test('accepted confirmation is pending; GET and link scanners cannot activate it',async()=>{
  const f=fixture();assert.equal((await f.call('/api/subscribe',f.consent)).status,200);
+ assert.match(f.sent[0].html,/>이메일 확인 화면 열기<\/a>/);
+ assert.match(f.sent[0].html,/>신청 취소·구독 해지<\/a>/);
+ assert.match(f.sent[0].text,/링크는 24시간 동안 유효합니다/);
  let row=await f.db.prepare('SELECT * FROM subscribers').first();assert.equal(row.status,'pending');assert.equal(row.email_consent,1);assert.notEqual(row.confirm_hash,f.token());
  assert.equal((await f.call(`/api/confirm?token=${f.token()}`,{}, {},'GET')).status,405);
  assert.equal((await f.db.prepare('SELECT * FROM subscribers').first()).status,'pending');
@@ -68,7 +72,10 @@ test('original signup session observes confirmation without exposing email in st
 test('management email provides a real signed unsubscribe and deletes the registered address',async()=>{
  const f=fixture();await f.call('/api/subscribe',f.consent);await f.call('/api/confirm',{token:f.token()});
  assert.equal((await f.call('/api/manage',{email:f.consent.email})).status,200);assert.equal(f.sent.length,2);
- assert.ok(f.sent[1].html.includes('gambungi-email-logo.png'));assert.ok(f.sent[1].html.includes('구독 해지하기'));
+ assert.ok(f.sent[1].html.includes('gambungi-email-logo.png'));
+ assert.match(f.sent[1].html,/>구독 해지 화면 열기<\/a>/);
+ assert.equal(f.sent[1].html.match(/href="[^"\n]+\/subscription\/unsubscribe\//g).length,1);
+ assert.equal(f.sent[1].text.match(/\/subscription\/unsubscribe\//g).length,1);
  const token=new URL(f.sent[1].text.match(/구독 해지: (.+)/)[1]).searchParams.get('token');
  await f.call('/api/unsubscribe',{token});assert.equal((await f.db.prepare('SELECT COUNT(*) AS n FROM subscribers').first()).n,0);
 });
@@ -102,6 +109,40 @@ test('only confirmed readers receive an issue; receipts prevent duplicates and u
  assert.equal((await f.call('/api/unsubscribe',{token:token+'wrong'})).status,400);
  assert.equal((await f.call('/api/unsubscribe',{token})).status,200);assert.equal((await f.db.prepare('SELECT COUNT(*) AS n FROM subscribers').first()).n,0);
  assert.equal((await f.db.prepare('SELECT COUNT(*) AS n FROM deliveries').first()).n,2);
+});
+
+test('regular email renders the live issue information in HTML and plain text with the same unsubscribe receipt',async()=>{
+ const auth=await signedToken();
+ const f=fixture({auth});
+ await f.call('/api/subscribe',f.consent);
+ await f.call('/api/confirm',{token:f.token()});
+ assert.equal((await f.call('/api/internal/deliver',{issueId:'note-2026-11-03'},{authorization:`Bearer ${auth.token}`})).status,200);
+ const issueMail=f.sent[1];
+ assert.equal(issueMail.subject,'오늘의 글입니다');
+ assert.match(issueMail.html,/2026년 11월 3일 · 오늘의 게임 개발 노트/);
+ assert.match(issueMail.html,/이번 노트의 핵심/);
+ assert.match(issueMail.html,/>웹에서 노트 읽기<\/a>/);
+ assert.match(issueMail.text,/이번 노트의 핵심\n게임 개발을 알아볼까요\?/);
+ assert.ok(issueMail.text.includes(`${SITE}/2026-11-03/today/`));
+ assert.ok(issueMail.html.includes(`href="${SITE}/2026-11-03/today/"`));
+ const unsubscribe=new URL(issueMail.text.match(/구독 해지: (.+)/)[1]);
+ assert.ok(issueMail.html.includes(`href="${unsubscribe.href}"`));
+ assert.equal(issueMail.headers['List-Unsubscribe'],`<${SITE}/api/unsubscribe${unsubscribe.search}>`);
+ assert.equal(issueMail.headers['List-Unsubscribe-Post'],'List-Unsubscribe=One-Click');
+ const saved=await f.db.prepare('SELECT html,text FROM mail_messages WHERE receipt LIKE ?').bind('issue:%').first();
+ assert.ok(saved.html.includes('token=[removed]'));
+ assert.ok(saved.text.includes('token=[removed]'));
+ assert.ok(!saved.html.includes(unsubscribe.searchParams.get('token')));
+});
+
+test('manuscript markup and link delimiters render as literal email text',()=>{
+ const input={purpose:'issue',subject:'좌표 < 4 & 밝기',text:'GPU <조건> & 값\n두 번째 줄',date:'2026-11-03',url:`${SITE}/2026-11-03/today/?q=shader&theme=dark`};
+ const message=renderEmail(input);
+ assert.match(message.html,/좌표 &lt; 4 &amp; 밝기/);
+ assert.match(message.html,/GPU &lt;조건&gt; &amp; 값<br>두 번째 줄/);
+ assert.match(message.html,/\?q=shader&amp;theme=dark/);
+ assert.ok(message.text.includes(input.text));
+ assert.ok(message.text.includes(input.url));
 });
 test('issue delivery starts at 11:57 Seoul and the 12:03 retry does not send it again',async()=>{
  const issuedAt=Date.parse('2026-11-03T02:56:00Z')/1000;
