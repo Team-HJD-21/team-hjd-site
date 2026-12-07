@@ -1,31 +1,39 @@
-import { mkdir, mkdtemp, readFile, writeFile, readdir, cp, rm } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
-import { createRequire } from 'node:module';
+import { mkdir, readFile, writeFile, readdir, cp, rm } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deflateRawSync } from 'node:zlib';
-import { tmpdir } from 'node:os';
 import { createHash } from 'node:crypto';
 import { SITE_URL, SITE_NAME, issuePath, escapeHtml, page as renderPage, indexContent, searchContent, articleContent, subscribeContent } from '../src/templates.mjs';
+import { buildSearchIndex } from '../src/search-index.js';
 import { loadContent } from './content.mjs';
 import { publicationVersion } from './publication-version.mjs';
 import { buildBrand } from './brand.mjs';
 import { loadCompanyBrand } from './company-brand.mjs';
 import { subscriptionPages, notesTerms } from '../src/subscription-pages.mjs';
-import { renderArticleFigures, assertInlineFormatting } from './article-html.mjs';
+import { articleAssetVersions, preflightScheduled, renderArticle } from './article-render.mjs';
 
 const project = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(project, 'dist');
-const require = createRequire(import.meta.url);
-const katexPath = join(project, 'assets/vendor/katex/katex.min.cjs');
-if (!existsSync(katexPath)) throw new Error('Vendored KaTeX is missing from assets/vendor/katex.');
-const katex = require(katexPath);
-
-const { tags, issues, documents } = await loadContent(project);
+const [option, ...extraArgs] = process.argv.slice(2);
+const exactCandidate = option?.match(/^--preflight-issue=([a-z0-9-]{1,80})$/)?.[1];
+if (extraArgs.length || (option && option !== '--check-scheduled' && !exactCandidate)) {
+  throw new Error('Use no flag, --check-scheduled, or --preflight-issue=<issue-id>.');
+}
+const { tags, allIssues, issues, documents } = await loadContent(project);
+if (option) {
+  const checked = await preflightScheduled(project, allIssues, documents, { issueId: exactCandidate });
+  console.log(`Preflight rendered ${checked.length} candidate(s) without adding them to public output${checked.length ? `: ${checked.join(', ')}` : '.'}`);
+}
 const contentVersions=new Map(await Promise.all(issues.map(async issue=>[issue.id,await publicationVersion(project,issue,documents.get(issue.id))])));
+const covers = new Map(await Promise.all(issues.filter(issue => issue.coverImage).map(async issue => {
+  const version = (await articleAssetVersions(project, issue, [issue.coverImage])).get(issue.coverImage);
+  return [issue.id, `/${issue.assetDirectory}/${issue.coverImage}?v=${version}`];
+})));
 const company = await loadCompanyBrand(project);
-const assetVersion = createHash('sha256').update(await readFile(join(project,'src/app.js'))).update(await readFile(join(project,'src/styles.css'))).update(company.stylesheet).digest('hex').slice(0,12);
+const frontendSources = ['app.js', 'styles.css', 'search-index.js', 'search-ui.js'];
+const assetHash = createHash('sha256').update(company.stylesheet);
+for (const name of frontendSources) assetHash.update(await readFile(join(project, 'src', name)));
+const assetVersion = assetHash.digest('hex').slice(0, 12);
 const page = (options) => renderPage({ ...options, footer: company.footer, assetVersion });
 
 // Rebuild only the generated directory. Source, hosting metadata and credentials stay untouched.
@@ -38,8 +46,7 @@ for (const directory of ['brand', 'vendor', 'favicons']) await cp(join(project, 
 for (const issue of issues) if (documents.get(issue.id).assets.length) await cp(join(project, issue.assetDirectory), join(dist, issue.assetDirectory), { recursive: true });
 await rm(join(dist, 'assets/vendor/katex/katex.min.cjs'), { force: true });
 await buildBrand(project, join(dist, 'assets/brand'));
-await cp(join(project, 'src/styles.css'), join(dist, 'assets/styles.css'));
-await cp(join(project, 'src/app.js'), join(dist, 'assets/app.js'));
+for (const name of frontendSources) await cp(join(project, 'src', name), join(dist, 'assets', name));
 await writeFile(join(dist, 'assets/teamhjd.css'), company.stylesheet);
 await writeFile(join(dist, 'assets/brand/teamhjd-wordmark.png'), company.wordmark);
 await cp(join(dist, 'assets/brand/favicon.svg'), join(dist, 'favicon.svg'));
@@ -50,9 +57,8 @@ async function writePage(path, html) {
   await writeFile(target, html);
 }
 
-const publicIssues = issues.map(({ id, slug, title, description, date, status, tags }) => ({ id, slug, title, description, date, status, tags }));
-await writePage('index.html', page({ title: SITE_NAME, description: '매일 12시에 읽는 노트들. 하루 10분의 호기심으로 게임 개발의 원리를 알아갑니다.', active: 'index', content: indexContent(issues, tags) }));
-await writePage('tags/index.html', page({ title: '태그로 찾기', description: '한글과 영어 태그로 게임 개발 기술 글을 찾아보세요.', path: '/tags/', active: 'tags', content: searchContent(issues, tags), data: { tags, issues: publicIssues } }));
+await writePage('index.html', page({ title: SITE_NAME, description: '매일 12시에 읽는 노트들. 하루 10분의 호기심으로 게임 개발의 원리를 알아갑니다.', active: 'index', content: indexContent(issues, tags, covers) }));
+await writePage('tags/index.html', page({ title: '글 탐색', description: '검색어와 분야·엔진·언어 태그를 조합해 게임 개발 노트를 찾아보세요.', path: '/tags/', active: 'tags', content: searchContent(issues, tags), data: buildSearchIndex(issues, tags, documents) }));
 await writePage('subscribe/index.html', page({title:'구독하기',description:'겜붕이의 노트를 이메일로 받아보세요.',path:'/subscribe/',active:'subscribe',content:subscribeContent()}));
 for (const [name, detail] of Object.entries(subscriptionPages)) await writePage(`subscription/${name}/index.html`, page({title:detail.title,description:detail.title,path:`/subscription/${name}/`,content:detail.content}));
 await writePage('terms/index.html',page({title:notesTerms.title,description:'겜붕이의 노트의 글 읽기, 이메일 구독과 글 반응 이용안내입니다.',path:'/terms/',content:notesTerms.content}));
@@ -114,30 +120,11 @@ function zip(entries) {
 }
 
 for (const issue of issues) {
-  const { markdown, body: bodyMarkdown, assets } = documents.get(issue.id);
-  const assetVersions=new Map(await Promise.all(assets.map(async name=>[name,createHash('sha256').update(await readFile(join(project,issue.assetDirectory,name))).digest('hex').slice(0,12)])));
-  const temporary = await mkdtemp(join(tmpdir(), 'frame-pandoc-'));
-  const inputFile = join(temporary, 'article.md');
-  const outputFile = join(temporary, 'article.html');
-  await writeFile(inputFile, bodyMarkdown);
-  const converted = spawnSync(process.env.PANDOC_PATH || 'pandoc', [inputFile, '--from=markdown-implicit_figures', '--to=html5', '--section-divs', '--katex', '--wrap=none', '--output', outputFile], { encoding: 'utf8', timeout: 30000 });
-  if (converted.status !== 0) throw new Error(`Pandoc failed: ${converted.error?.message || converted.stderr}`);
-  let body = await readFile(outputFile, 'utf8');
-  await rm(temporary, { recursive: true, force: true });
-  const toc = [...body.matchAll(/<section id="([^"]+)" class="level2">\s*<h2>([\s\S]*?)<\/h2>/g)].map((match) => ({ id: match[1], title: match[2].replace(/^\d+\.\s*/, '') }));
-  if (!toc.length) throw new Error(`No article headings converted for ${issue.id}`);
-  body = body.replace(/<h2>(\d+)\.\s*([\s\S]*?)<\/h2>/g, '<h2><span class="section-number">$1</span>$2</h2>');
-  body = body.replace(/src="assets\/([^"/]+)"/g, (_,name)=>`src="/${issue.assetDirectory}/${name}?v=${assetVersions.get(name)}"`);
-  body = renderArticleFigures(body, issue.id);
-  body = body.replace(/<table\b[\s\S]*?<\/table>/g, (table) => `<div class="table-scroll" tabindex="0" role="region" aria-label="가로로 이동할 수 있는 표">${table}</div>`);
-  body = body.replace(/<pre([^>]*)>/g, '<pre$1 tabindex="0" aria-label="가로로 이동할 수 있는 코드">');
-  body = body.replace(/<a href="(https?:[^"<>]+)"/g, '<a href="$1" target="_blank" rel="noopener noreferrer"');
-  body = body.replace(/<span class="math (display|inline)">([\s\S]*?)<\/span>/g, (_, mode, tex) => {
-    const decoded = tex.replaceAll('&amp;', '&').replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&quot;', '"').trim().replace(/^\\[([]/, '').replace(/\\[)\]]$/, '');
-    return `<span class="math ${mode}">${katex.renderToString(decoded, { displayMode: mode === 'display', throwOnError: true, output: 'htmlAndMathml', strict: 'warn' })}</span>`;
-  });
-  assertInlineFormatting(body, issue.id);
-  await writePage(`${issue.date}/${issue.slug}/index.html`, page({ title: issue.title, description: issue.description, path: issuePath(issue), active: 'article', math: true, content: articleContent(issue, tags, body, toc) }).replace('</head>',`<meta name="note-content-version" content="${contentVersions.get(issue.id)}"></head>`));
+  const document = documents.get(issue.id);
+  const { markdown, assets } = document;
+  const assetVersions = await articleAssetVersions(project, issue, assets);
+  const { body, toc } = await renderArticle(project, issue, document, { assetVersions });
+  await writePage(`${issue.date}/${issue.slug}/index.html`, page({ title: issue.title, description: issue.description, path: issuePath(issue), active: 'article', math: true, content: articleContent(issue, tags, body, toc, issues) }).replace('</head>',`<meta name="note-content-version" content="${contentVersions.get(issue.id)}"></head>`));
   const downloads = join(dist, 'downloads');
   await mkdir(downloads, { recursive: true });
   // Standalone Markdown works outside the ZIP; ZIP retains portable relative paths.

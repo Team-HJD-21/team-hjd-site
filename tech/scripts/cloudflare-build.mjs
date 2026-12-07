@@ -12,8 +12,10 @@ const run = (command, args, options = {}) => {
   const result = spawnSync(command, args, { cwd: root, stdio: 'inherit', env: process.env, ...options });
   if (result.status !== 0) throw new Error(`${command} failed (${result.status}): ${result.error?.message || ''}`);
 };
-const args=process.argv.slice(2);
-if(args.length>1||args.some(arg=>arg!=='--build-only'))throw new Error('Use --build-only or no arguments.');
+const args = process.argv.slice(2);
+if (new Set(args).size !== args.length || args.some(arg => !['--build-only', '--check-scheduled'].includes(arg))) {
+  throw new Error('Supported arguments are --build-only and --check-scheduled.');
+}
 let directory;
 try {
   if(!args.includes('--build-only'))run(process.execPath,['scripts/test-ci.mjs']);
@@ -31,7 +33,7 @@ try {
     process.env.PANDOC_PATH = join(directory, 'pandoc');
   }
   run(process.execPath, ['--test', 'scripts/inline-code-render.test.mjs']);
-  run(process.execPath, ['scripts/build.mjs']);
+  run(process.execPath, ['scripts/build.mjs', ...(args.includes('--check-scheduled') ? ['--check-scheduled'] : [])]);
 } finally {
   if (directory) await rm(directory, { recursive: true, force: true });
 }

@@ -2,8 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
 import {validateMarkdown} from './content.mjs';
 import {renderArticleFigures,assertInlineFormatting} from './article-html.mjs';
+import {preflightScheduled, renderArticle} from './article-render.mjs';
+import {decodePandocText} from './html-entities.mjs';
 test('the deployed Pandoc mode escapes allowed inline angle brackets',()=>{
  const text='# 검사\n\n<!-- article -->\n\n## 오늘 얻어갈 것\n\n`<new>` 와 ``<vector> ` <new>``입니다.\n\n## 출처\n\n[공식](https://example.test/)\n';
  validateMarkdown(text,'render-probe');
@@ -42,4 +45,28 @@ test('an unescaped star inside an italic caption is rejected before later paragr
  const text='![first](one.svg)\n\n*First caption explains A* search.*\n\nFollowing paragraph.\n\n## Next section\n\n![second](two.svg)\n\n*Second caption.*';
  const rendered=spawnSync(process.env.PANDOC_PATH||'pandoc',['--from=markdown-implicit_figures','--to=html5','--wrap=none'],{input:text,encoding:'utf8'});
  assert.equal(rendered.status,0);assert.throws(()=>renderArticleFigures(rendered.stdout,'literal-star'),/fully emphasized paragraph/);
+});
+
+const techRoot = fileURLToPath(new URL('../', import.meta.url));
+
+test('a real missed issue renders prime notation and both figures through the production pipeline', async () => {
+  const { loadContent } = await import('./content.mjs');
+  const { allIssues, documents } = await loadContent(techRoot);
+  const id = 'note-2026-11-29-two-bone-ik-reach';
+  const issue = allIssues.find(item => item.id === id);
+  const { body } = await renderArticle(techRoot, issue, documents.get(id));
+  assert.equal((body.match(/<math\b/g) || []).length, 7);
+  const formulas = [...body.matchAll(/<annotation encoding="application\/x-tex">([^<]+)<\/annotation>/g)];
+  assert.ok(formulas.some(([, tex]) => decodePandocText(tex) === "x=\\frac{a^2-b^2+d'^2}{2d'}"));
+  assert.equal((body.match(/<figure\b/g) || []).length, 2);
+});
+
+test('CI rejects invalid upcoming scheduled math with a useful location and ignores an old scheduled failure', async () => {
+  const old = { id: 'old-draft', status: 'scheduled', date: '2026-12-07' };
+  const next = { id: 'next-draft', status: 'scheduled', date: '2026-12-08' };
+  const invalid = { body: '## Render check\n\n$$\n\\unknownrenderprobe{x}\n$$\n', assets: [] };
+  const documents = new Map([[old.id, invalid], [next.id, invalid]]);
+  await assert.rejects(preflightScheduled(techRoot, [old, next], documents, { today: next.date }), /Math rendering failed for next-draft, section "Render check", formula 1/);
+  assert.deepEqual(await preflightScheduled(techRoot, [old], documents, { today: next.date }), []);
+  await assert.rejects(preflightScheduled(techRoot, [old], documents, { today: next.date, issueId: old.id }), /Math rendering failed for old-draft/);
 });

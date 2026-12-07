@@ -84,13 +84,9 @@ jobs:
         id: contracts
         if: ${{ !cancelled() && steps.node.outcome == 'success' }}
         run: node --test tech/scripts/content.test.mjs tech/scripts/release.test.mjs tech/scripts/delivery-client.test.mjs tech/scripts/warm-release.test.mjs tech/src/subscriptions.test.mjs tech/deploy/ensure-pages-project.test.mjs tech/integrations/cloudflare-email.test.mjs
-      - name: Check authenticated delivery connection without sending email
-        id: connection
-        if: ${{ !cancelled() && steps.node.outcome == 'success' }}
-        run: node tech/scripts/deliver.mjs --check
       - name: Install Pandoc before the timed release
         id: pandoc
-        if: ${{ !cancelled() && steps.contracts.outcome == 'success' && steps.connection.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.contracts.outcome == 'success' }}
         run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends pandoc
       - name: Arm an already-running worker until 11:57 KST
         id: warm
@@ -102,7 +98,15 @@ jobs:
         id: build
         if: steps.gate.outputs.changed == 'true' || steps.gate.outputs.dry_run == 'true'
         working-directory: tech
-        run: npm run build
+        env:
+          DRY_RUN: ${{ steps.gate.outputs.dry_run }}
+          RELEASE_ISSUE_ID: ${{ steps.gate.outputs.issue_ids }}
+        run: |
+          if [ "$DRY_RUN" = true ] && [ -n "$RELEASE_ISSUE_ID" ]; then
+            npm run build -- "--preflight-issue=$RELEASE_ISSUE_ID"
+          else
+            npm run build
+          fi
       - name: Publish the validated status change without force-pushing
         id: publish
         if: steps.gate.outputs.changed == 'true'
@@ -112,16 +116,27 @@ jobs:
           git add -- tech/content/issues.json
           git commit -m "Publish validated newsletter issue"
           git push origin HEAD:main
+      - name: Verify the deployed article independently of email
+        id: web
+        if: steps.gate.outputs.issue_ids != '' && steps.gate.outputs.dry_run == 'false'
+        env:
+          ISSUE_IDS: ${{ steps.gate.outputs.issue_ids }}
+          ISSUE_DATE: ${{ steps.gate.outputs.issue_date }}
+        run: node tech/scripts/deliver.mjs --verify-web
+      - name: Check authenticated delivery connection without sending email
+        id: connection
+        if: steps.gate.outputs.issue_ids != '' && (steps.web.outcome == 'success' || steps.gate.outputs.dry_run == 'true')
+        run: node tech/scripts/deliver.mjs --check
       - name: Deliver the live issue to confirmed subscribers
         id: deliver
-        if: steps.gate.outputs.issue_ids != '' && steps.gate.outputs.dry_run == 'false'
+        if: steps.web.outcome == 'success' && steps.connection.outcome == 'success'
         env:
           ISSUE_IDS: ${{ steps.gate.outputs.issue_ids }}
           ISSUE_DATE: ${{ steps.gate.outputs.issue_date }}
         run: node tech/scripts/deliver.mjs
       - name: Read-only production article image Markdown ZIP and RSS inspection
         id: inspect
-        if: steps.gate.outputs.issue_ids != '' && steps.gate.outputs.dry_run == 'true'
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.gate.outputs.issue_ids != '' && steps.gate.outputs.dry_run == 'true' }}
         env:
           ISSUE_IDS: ${{ steps.gate.outputs.issue_ids }}
         run: node tech/scripts/inspect-live.mjs
@@ -135,7 +150,7 @@ jobs:
         if: always()
         env:
           RESULT_KIND: release
-          REQUIRED_STEPS: checkout,node,contracts,connection,pandoc,warm,gate${{ steps.gate.outputs.changed == 'true' && ',build,publish' || '' }}${{ steps.gate.outputs.issue_ids != '' && steps.gate.outputs.dry_run == 'false' && ',deliver' || '' }}${{ steps.gate.outputs.issue_ids != '' && steps.gate.outputs.dry_run == 'true' && ',build,inspect' || '' }}
+          REQUIRED_STEPS: checkout,node,contracts,pandoc,warm,gate${{ steps.gate.outputs.changed == 'true' && ',build,publish' || '' }}${{ steps.gate.outputs.issue_ids != '' && steps.gate.outputs.dry_run == 'false' && ',web,connection,deliver' || '' }}${{ steps.gate.outputs.issue_ids != '' && steps.gate.outputs.dry_run == 'true' && ',build,connection,inspect' || '' }}
           STEP_RESULTS: ${{ toJSON(steps) }}
           RESULT_PHASE: artifact
         run: |
@@ -161,7 +176,7 @@ jobs:
         if: always()
         env:
           RESULT_KIND: release
-          REQUIRED_STEPS: checkout,node,contracts,connection,pandoc,warm,gate${{ steps.gate.outputs.changed == 'true' && ',build,publish' || '' }}${{ steps.gate.outputs.issue_ids != '' && steps.gate.outputs.dry_run == 'false' && ',deliver' || '' }}${{ steps.gate.outputs.issue_ids != '' && steps.gate.outputs.dry_run == 'true' && ',build,inspect' || '' }},result,upload_result
+          REQUIRED_STEPS: checkout,node,contracts,pandoc,warm,gate${{ steps.gate.outputs.changed == 'true' && ',build,publish' || '' }}${{ steps.gate.outputs.issue_ids != '' && steps.gate.outputs.dry_run == 'false' && ',web,connection,deliver' || '' }}${{ steps.gate.outputs.issue_ids != '' && steps.gate.outputs.dry_run == 'true' && ',build,connection,inspect' || '' }},result,upload_result
           STEP_RESULTS: ${{ toJSON(steps) }}
           RESULT_PHASE: final
         run: |

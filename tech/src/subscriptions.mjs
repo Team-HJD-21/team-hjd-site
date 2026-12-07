@@ -1,4 +1,4 @@
-import {emailTemplate} from './email-template.mjs';
+import {renderEmail} from './email-template.mjs';
 import {monitorSnapshot,encryptMonitorReport,redactMailTokens} from './monitor.mjs';
 import {FEEDBACK_SCHEMA} from './feedback.mjs';
 // Cloudflare Pages + private D1. No subscriber data belongs in the static build.
@@ -87,7 +87,7 @@ function normalizeEmail(value) {
  const email = value.trim().toLowerCase();
  return email.length <= 254 && /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\.[a-z]{2,63}$/.test(email) && !email.includes('..') ? email : null;
 }
-async function send(env, fetcher, db, {receipt, subscriber, purpose, now, subject, text, url, unsubscribe}) {
+async function send(env, fetcher, db, {receipt, subscriber, purpose, now, subject, text, date, url, unsubscribe}) {
  // An uncertain provider response is never retried automatically with a new receipt.
  const reserved = await db.prepare('INSERT OR IGNORE INTO deliveries(receipt,subscriber_id,purpose,state,created_at) VALUES(?,?,?,\'pending\',?)').bind(receipt,subscriber.id,purpose,now).run();
  if (!reserved.meta.changes) return 'duplicate';
@@ -99,7 +99,8 @@ async function send(env, fetcher, db, {receipt, subscriber, purpose, now, subjec
  if (!current || (purpose === 'issue' && current.status !== 'active')) {
   await db.prepare("UPDATE deliveries SET state='cancelled' WHERE receipt=?").bind(receipt).run(); return 'cancelled';
  }
- const payload = {from: '겜붕이의 노트 <notes@news.teamhjd.com>', reply_to:'support@teamhjd.com', to: [subscriber.email], subject, text: `${text}\n\n${url}${unsubscribe ? `\n\n구독 해지: ${unsubscribe}` : ''}\n\n구독 관리·해지: ${SITE}/subscription/manage/\nby TeamHJD`, html:emailTemplate({purpose,subject,text,url,unsubscribe})};
+ const message = renderEmail({purpose,subject,text,date,url,unsubscribe});
+ const payload = {from:'겜붕이의 노트 <notes@news.teamhjd.com>',reply_to:'support@teamhjd.com',to:[subscriber.email],subject,...message};
  if (unsubscribe && purpose==='issue') payload.headers = {'List-Unsubscribe': `<${unsubscribe.replace('/subscription/unsubscribe/', '/api/unsubscribe')}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click'};
  await db.prepare('INSERT OR IGNORE INTO mail_messages(receipt,subject,html,text,created_at) VALUES(?,?,?,?,?)').bind(receipt,subject,redactMailTokens(payload.html),redactMailTokens(payload.text),now).run();
  try {
@@ -163,7 +164,7 @@ export async function handleSubscription(request, env, {fetcher=fetch, clock=()=
    if(!subscriber)return json({message});
    const unsubscribe=`${SITE}/subscription/unsubscribe/?token=${subscriber.id}.${await sign(env.TOKEN_SECRET,`unsubscribe:${subscriber.id}`)}`;
    const receipt=`manage:${subscriber.id}:${Math.floor(now/600)}`;
-   const state=await send(env,fetcher,db,{receipt,subscriber,purpose:'manage',now,subject:'겜붕이의 노트 구독 관리·해지 안내',text:'구독을 해지하시려면 아래 버튼을 눌러 주세요. 해지 페이지에서 한 번 더 확인하시면 이메일 주소가 삭제됩니다.',url:unsubscribe,unsubscribe});
+   const state=await send(env,fetcher,db,{receipt,subscriber,purpose:'manage',now,subject:'구독 관리 링크를 보내드립니다',text:'아래 버튼으로 구독 해지 화면을 열 수 있습니다. 그 화면에서 해지를 확인하시면 이메일 주소가 삭제됩니다.',url:unsubscribe});
    const accepted=state==='queued' || state==='duplicate' && (await db.prepare('SELECT state FROM deliveries WHERE receipt=?').bind(receipt).first())?.state==='queued';
    return accepted ? json({message}) : json({error:'mail_unavailable',message:'관리 메일 발송을 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.'},503);
   }
@@ -191,7 +192,7 @@ export async function handleSubscription(request, env, {fetcher=fetch, clock=()=
     if(!inserted.meta.changes) return json({message:generic});
    }
    const unsubscribe=`${SITE}/subscription/unsubscribe/?token=${subscriber.id}.${await sign(env.TOKEN_SECRET,`unsubscribe:${subscriber.id}`)}`;
-   const state=await send(env,fetcher,db,{receipt:`confirm:${subscriber.id}:${tokenHash}`,subscriber,purpose:'confirm',now,subject:'겜붕이의 노트 구독을 확인해 주세요',text:'반갑습니다! 아래 버튼을 눌러 이메일을 확인해 주세요. 확인이 끝나면 원래 신청 창에 완료 상태가 자동 반영됩니다. 링크는 24시간 동안 유효합니다.',url:`${SITE}/subscription/confirm/?token=${token}`,unsubscribe});
+   const state=await send(env,fetcher,db,{receipt:`confirm:${subscriber.id}:${tokenHash}`,subscriber,purpose:'confirm',now,subject:'겜붕이의 노트 구독을 확인해 주세요',text:'반갑습니다. 아래 버튼으로 확인 화면을 열고 이메일 주소를 확인해 주세요. 링크는 24시간 동안 유효합니다.',url:`${SITE}/subscription/confirm/?token=${token}`,unsubscribe});
    if(state!=='queued') return json({error:'mail_unavailable',message:'인증 메일 발송을 확인하지 못했습니다. 10분 후 다시 시도해 주세요.'},503);
    return waitingSession(db,subscriber.id,now);
   }
@@ -223,7 +224,7 @@ export async function handleSubscription(request, env, {fetcher=fetch, clock=()=
    // Bounded batches respect Workers' subrequest limit and Resend's sending rate.
    for(const subscriber of results) {
     const unsubscribe=`${SITE}/subscription/unsubscribe/?token=${subscriber.id}.${await sign(env.TOKEN_SECRET,`unsubscribe:${subscriber.id}`)}`;
-    const state=await send(env,fetcher,db,{receipt:`issue:${issue.id}:${subscriber.id}`,subscriber,purpose:'issue',now,subject:issue.title.slice(0,180),text:issue.summary.slice(0,4000),url:issue.url,unsubscribe}); counts[state]++;
+    const state=await send(env,fetcher,db,{receipt:`issue:${issue.id}:${subscriber.id}`,subscriber,purpose:'issue',now,subject:issue.title.slice(0,180),text:issue.summary.slice(0,4000),date:issue.date,url:issue.url,unsubscribe}); counts[state]++;
     if(state==='queued') await pause(1000);
    }
    const pending=await db.prepare("SELECT COUNT(*) AS count FROM subscribers WHERE status='active' AND NOT EXISTS(SELECT 1 FROM deliveries WHERE receipt=? || subscribers.id)").bind(`issue:${issue.id}:`).first();
