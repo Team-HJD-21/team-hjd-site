@@ -882,5 +882,17 @@
       "Self Time",
       "ProfilerMarker"
     ]
+  },
+  {
+    "id": "normal-matrix",
+    "group": "기법·원리",
+    "ko": "법선 행렬",
+    "en": "Normal Matrix",
+    "aliases": [
+      "역전치 행렬",
+      "법선 변환",
+      "inverse transpose",
+      "inverse-transpose normal transform"
+    ]
   }
 ]
