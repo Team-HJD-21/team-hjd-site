@@ -1,27 +1,28 @@
-import { createNoteSearch, readSearchState, searchGroups, searchParams } from './search-index.js';
+import { createNoteSearch, readSearchState, searchParams } from './search-index.js';
 
 const root = document.querySelector('[data-search-page]');
 const get = selector => root.querySelector(selector);
 const index = JSON.parse(document.getElementById('content-index').textContent);
 const search = createNoteSearch(index);
+const form = get('.search-form');
 const queryInput = get('#tag-query');
 const active = get('[data-search-active]');
 const chips = get('[data-search-chips]');
-const filterPanel = get('[data-search-filter-panel]');
-const filterCount = get('[data-search-filter-count]');
-const filterClose = get('[data-search-show-results]');
+const facets = get('[data-search-facets]');
 const count = get('#search-count');
 const cards = [...root.querySelectorAll('[data-search-item]')];
 const empty = get('[data-search-empty]');
 const recovery = get('[data-search-recovery]');
 const more = get('[data-search-more]');
-const desktop = matchMedia('(min-width: 860px)');
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const pageSize = 12;
+const groups = [['topic', '분야'], ['platform', '엔진·API'], ['language', '언어'], ['detail', '세부 기술']];
+const featuredTags = new Set(['rendering', 'unity', 'shaders']);
 
 const getState = () => readSearchState(new URLSearchParams(location.search), search.tagById);
 let state = getState();
 let limit = pageSize;
-const optionViews = [];
+const railChips = new Map();
 
 function element(name, className, label) {
   const node = document.createElement(name);
@@ -54,36 +55,47 @@ function toggle(id) {
   apply({ ...state, tags });
 }
 
-function makeFieldset(group) {
-  const fieldset = element('fieldset', 'search-facet');
-  fieldset.append(element('legend', '', group.label));
-  const tags = index.tags.filter(tag => tag.group === group.id).sort((a, b) => a.ko.localeCompare(b.ko, 'ko'));
-  if (!tags.length) return null;
-  for (const tag of tags) {
-    const option = element('label', 'search-option');
-    const check = element('input');
-    check.type = 'checkbox';
-    check.value = tag.id;
-    check.addEventListener('change', () => toggle(tag.id));
-    const number = element('span', 'search-option-count');
-    number.setAttribute('aria-hidden', 'true');
-    option.append(check, element('span', '', tag.ko), number);
-    fieldset.append(option);
-    optionViews.push({ check, number, tag });
-  }
-  return fieldset;
-}
+function appendRail(id, label) {
+  const tags = index.tags.filter(tag => tag.group === id).sort((a, b) =>
+    Number(featuredTags.has(b.id)) - Number(featuredTags.has(a.id)) || a.ko.localeCompare(b.ko, 'ko'));
+  if (!tags.length) return;
 
-const facets = get('[data-search-facets]');
-for (const group of searchGroups) {
-  const fieldset = makeFieldset(group);
-  if (!fieldset) continue;
-  if (group.id === 'detail' || group.id === 'format') {
-    const disclosure = element('details', 'search-extra');
-    const label = group.mode === 'all' ? `${group.label} · 모두 일치` : group.label;
-    disclosure.append(element('summary', '', label), fieldset);
-    facets.append(disclosure);
-  } else facets.append(fieldset);
+  const row = element('div', 'search-rail');
+  row.setAttribute('role', 'group');
+  row.setAttribute('aria-label', label);
+  const viewport = element('div', 'search-rail-viewport');
+  const track = element('div', 'search-rail-track');
+  track.id = `search-rail-${id}`;
+  for (const tag of tags) {
+    const chip = action('search-rail-chip', tag.ko, () => toggle(tag.id));
+    railChips.set(tag.id, chip);
+    track.append(chip);
+  }
+
+  const scroll = direction => track.scrollBy({
+    left: direction * track.clientWidth * .8,
+    behavior: reduceMotion.matches ? 'instant' : 'smooth',
+  });
+  const previous = action('search-rail-arrow', '‹', () => scroll(-1));
+  const next = action('search-rail-arrow', '›', () => scroll(1));
+  previous.setAttribute('aria-label', `${label} 이전 태그`);
+  next.setAttribute('aria-label', `${label} 다음 태그`);
+  for (const arrow of [previous, next]) arrow.setAttribute('aria-controls', track.id);
+  const arrows = element('div', 'search-rail-arrows');
+  arrows.append(previous, next);
+  viewport.append(track);
+  row.append(element('span', 'search-rail-label', label), viewport, arrows);
+  facets.append(row);
+
+  const updateArrows = () => {
+    const end = track.scrollWidth - track.clientWidth;
+    previous.disabled = track.scrollLeft <= 2;
+    next.disabled = track.scrollLeft >= end - 2;
+    row.dataset.overflow = String(end > 2);
+    viewport.dataset.more = String(!next.disabled);
+  };
+  track.addEventListener('scroll', updateArrows, { passive: true });
+  new ResizeObserver(updateArrows).observe(track);
 }
 
 function showChips() {
@@ -92,7 +104,7 @@ function showChips() {
     const button = action('search-chip', `${tag.ko} ×`, () => {
       toggle(id);
       const nearby = chips.querySelectorAll('button');
-      (nearby[Math.min(position, nearby.length - 1)] || filterPanel.querySelector('summary')).focus();
+      (nearby[Math.min(position, nearby.length - 1)] || railChips.get(id) || queryInput).focus();
     });
     button.setAttribute('aria-label', `${tag.ko} 필터 제거`);
     const item = element('li');
@@ -101,7 +113,6 @@ function showChips() {
   });
   chips.replaceChildren(...selected);
   active.hidden = !selected.length;
-  filterCount.textContent = selected.length ? `${selected.length}개 선택` : '';
 }
 
 function showRecovery() {
@@ -129,21 +140,15 @@ function render() {
   for (const card of cards) card.hidden = !visible.has(card.dataset.searchItem);
   const label = `글 ${results.length}편`;
   if (count.textContent !== label) count.textContent = label;
-  filterClose.textContent = `${label} 보기`;
   more.hidden = results.length <= limit;
   more.textContent = more.hidden ? '글 더 보기' : `글 더 보기 (${results.length - limit}편 남음)`;
   empty.hidden = results.length > 0;
   if (!results.length) showRecovery();
   showChips();
-  for (const { check, number, tag } of optionViews) {
-    check.checked = state.tags.includes(tag.id);
-    const related = search.countFor(tag, state);
-    number.textContent = String(related);
-    check.setAttribute('aria-label', `${tag.ko}, ${related}편`);
-  }
+  for (const [id, chip] of railChips) chip.setAttribute('aria-pressed', String(state.tags.includes(id)));
 }
 
-get('.search-form').addEventListener('submit', event => {
+form.addEventListener('submit', event => {
   event.preventDefault();
   const query = queryInput.value.trim().slice(0, 120);
   queryInput.value = query;
@@ -159,16 +164,12 @@ get('[data-search-results]').addEventListener('click', event => {
 });
 get('[data-search-reset]').addEventListener('click', () => {
   apply({ ...state, tags: [] });
-  filterPanel.querySelector('summary').focus();
+  queryInput.focus();
 });
 get('[data-search-show-all]').addEventListener('click', () => {
   queryInput.value = '';
   apply({ query: '', tags: [] });
   queryInput.focus();
-});
-filterClose.addEventListener('click', () => {
-  filterPanel.open = false;
-  count.focus();
 });
 more.addEventListener('click', () => {
   const next = search.find(state)[limit];
@@ -176,7 +177,6 @@ more.addEventListener('click', () => {
   render();
   cards.find(card => card.dataset.searchItem === next)?.querySelector('h2 a')?.focus();
 });
-desktop.addEventListener('change', ({ matches }) => { filterPanel.open = matches; });
 addEventListener('popstate', () => {
   state = getState();
   limit = pageSize;
@@ -184,7 +184,8 @@ addEventListener('popstate', () => {
   render();
 });
 
-filterPanel.open = desktop.matches;
-filterPanel.hidden = false;
+for (const [id, label] of groups) appendRail(id, label);
 queryInput.value = state.query;
 render();
+form.hidden = false;
+facets.hidden = !railChips.size;

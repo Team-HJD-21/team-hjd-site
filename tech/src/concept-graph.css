@@ -1,0 +1,108 @@
+.concept-shell { max-width: 1040px; }
+.concept-viewport {
+  --concept-edge: color-mix(in srgb, var(--secondary) 62%, var(--panel));
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  height: 508px;
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  cursor: grab;
+  touch-action: pan-y pinch-zoom;
+}
+.concept-viewport[data-dragging] { cursor: grabbing; user-select: none; }
+.concept-plane { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
+.concept-lines, .concept-nodes { position: absolute; inset: 0; width: 100%; height: 100%; }
+.concept-lines { pointer-events: none; }
+.concept-line { stroke: var(--concept-edge); stroke-width: 1px; vector-effect: non-scaling-stroke; }
+.concept-line[data-adjacent] { stroke: var(--accent); }
+.concept-point {
+  --concept-point: var(--accent);
+  position: absolute;
+  top: -20px;
+  left: -58px;
+  width: 116px;
+  height: 55px;
+  padding: 0;
+  background: transparent;
+  color: var(--ink);
+  border-radius: 4px;
+  touch-action: none;
+}
+.concept-point[data-color="1"] { --concept-point: color-mix(in srgb, var(--secondary), #86badc 55%); }
+.concept-point[data-color="2"] { --concept-point: color-mix(in srgb, var(--secondary), #bc9bdc 50%); }
+.concept-point[data-color="3"] { --concept-point: color-mix(in srgb, var(--secondary), #dfad7a 50%); }
+.concept-point[data-color="4"] { --concept-point: color-mix(in srgb, var(--secondary), #d47995 47%); }
+.concept-point[data-level="0"] { --concept-point: var(--ink); }
+.concept-point:not(:disabled):is(:hover, :focus-visible, [aria-current]) { z-index: 1; }
+.concept-point:disabled { pointer-events: none; }
+.concept-viewport[data-dragging] .concept-point { cursor: grabbing; }
+.concept-dot {
+  position: absolute;
+  top: 20px;
+  left: 50%;
+  translate: -50% -50%;
+  width: var(--concept-diameter);
+  height: var(--concept-diameter);
+  border-radius: 50%;
+  background: var(--concept-point);
+}
+.concept-label {
+  position: absolute;
+  top: calc(25px + var(--concept-diameter) / 2);
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: 100%;
+  padding-inline: 3px;
+  color: var(--ink);
+  background: var(--panel);
+  font-size: var(--concept-label-size, 12px);
+  line-height: 1.24;
+  text-align: center;
+}
+.concept-point[data-level="0"] .concept-label,
+.concept-point[data-level="1"] .concept-label { font-weight: 650; }
+.concept-point:is(:hover, :focus-visible, [aria-current]) .concept-label { color: var(--accent); }
+.concept-point:is(:hover, :focus-visible, [aria-current]) .concept-dot { background: var(--accent); outline: 1px solid var(--accent); outline-offset: 3px; }
+.concept-controls {
+  position: absolute;
+  z-index: 3;
+  top: 10px;
+  right: 10px;
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--paper);
+  cursor: default;
+}
+.concept-controls button { min-height: 32px; min-width: 33px; padding: 4px 8px; background: transparent; border-radius: 4px; font-size: 13px; line-height: 1.2; }
+.concept-controls button:not(:disabled):hover { color: var(--accent); background: var(--panel); }
+.concept-controls button:disabled { opacity: 0.45; cursor: default; }
+.concept-list { margin-top: 24px; }
+.concept-path { display: flex; flex-wrap: wrap; gap: 2px 9px; align-items: baseline; color: var(--secondary); font-size: 14px; }
+.concept-path [aria-current] { color: var(--ink); font-weight: 650; }
+.concept-path a { padding: 5px 0; }
+.concept-separator { color: var(--secondary); }
+.concept-list [data-concept-heading] { margin: 7px 0 0; font-size: clamp(20px, 2.6vw, 25px); letter-spacing: -.035em; }
+.concept-list [data-concept-count] { margin: 2px 0 10px; color: var(--secondary); font-size: 13px; }
+.concept-list [data-concept-reading] article { padding: 14px 0; border-top: 1px solid var(--rule); }
+.concept-list [data-concept-reading] time { color: var(--secondary); font-size: 13px; }
+.concept-list [data-concept-reading] h3 { margin: 3px 0; font-size: clamp(17px, 2.3vw, 22px); line-height: 1.45; letter-spacing: -.035em; }
+.concept-list [data-concept-reading] a { color: var(--ink); text-decoration: none; }
+.concept-list [data-concept-reading] a:hover { color: var(--accent); text-decoration: underline; }
+.concept-list [data-concept-reading] article > p { margin: 0; color: var(--secondary); font-size: 15px; }
+.concept-empty { color: var(--secondary); }
+.concept-list [data-concept-more] { min-height: 44px; padding: 6px 0; background: transparent; color: var(--accent); font-size: 14px; text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 600px) {
+  .concept-viewport { height: 390px; }
+  .concept-point { left: -48px; width: 96px; }
+  .concept-list { margin-top: 18px; }
+}
+@media (pointer: coarse) {
+  .concept-controls button { min-width: 44px; min-height: 44px; }
+  .concept-path a { padding-block: 9px; }
+}
