@@ -9,6 +9,7 @@ const heading = page.querySelector('[data-concept-heading]');
 const count = page.querySelector('[data-concept-count]');
 const reading = page.querySelector('[data-concept-reading]');
 const more = page.querySelector('[data-concept-more]');
+const controls = page.querySelector('.concept-controls');
 const zoomButtons = [...page.querySelectorAll('[data-zoom]')];
 const zoomOut = zoomButtons.find(button => button.dataset.zoom === 'out');
 const zoomIn = zoomButtons.find(button => button.dataset.zoom === 'in');
@@ -68,19 +69,22 @@ for (const node of nodes.values()) {
 
 // Categories inherit the color of their top-level field, independent of the current view.
 const hierarchy = [nodes.get(index.rootId)];
+const archiveScale = Math.sqrt(Math.max(2, issues.size));
 for (const node of hierarchy) {
   node.children.forEach((child, position) => {
     child.level = node.level + 1;
     child.color = node.level ? node.color : position % 5;
     hierarchy.push(child);
   });
-  node.r = [11, 9.5, 6.5, 3.75][Math.min(node.level, 3)];
+  // A square-root scale keeps the area tied to the number of unique published notes.
+  node.r = Math.max(6, 29 * Math.sqrt(node.issueIds.length) / archiveScale);
   const button = el('button', 'concept-point');
   button.type = 'button';
   button.hidden = true;
   button.dataset.concept = node.id;
   button.dataset.level = String(Math.min(node.level, 3));
   button.dataset.color = String(node.color);
+  button.title = `${node.label} · 글 ${node.issueIds.length}편`;
   button.style.setProperty('--concept-diameter', `${node.r * 2}px`);
   const dot = el('span', 'concept-dot');
   dot.setAttribute('aria-hidden', 'true');
@@ -185,13 +189,17 @@ function anchors(center) {
   const spacing = size.width < 520 ? 108 : 132;
   const radius = Math.max(112, ringRadius(neighbors.length, spacing));
   const step = Math.PI * 2 / Math.max(1, neighbors.length);
+  const mostNotes = Math.max(1, ...neighbors.map(node => node.issueIds.length));
+  const spread = size.width < 520 ? 34 : 66;
   // Each branch owns an angular sector. The outer radius keeps labels clear when siblings are close.
   const mostChildren = Math.max(1, ...neighbors.map(node => node.children.length));
   const leafAngle = step / (mostChildren + 1);
-  const previewRadius = Math.max(radius + 112, spacing / (2 * Math.sin(Math.min(Math.PI, leafAngle) / 2)));
+  const previewRadius = Math.max(radius + spread + 94, spacing / (2 * Math.sin(Math.min(Math.PI, leafAngle) / 2)));
   neighbors.forEach((node, position) => {
-    const angle = position * step - Math.PI / 2;
-    positions.set(node, { x: Math.cos(angle) * radius, y: Math.sin(angle) * radius });
+    const weight = Math.sqrt(node.issueIds.length / mostNotes);
+    const distance = radius + (1 - weight) * spread;
+    const angle = (position + 0.15 + (weight - 0.5) * 0.22) * step - Math.PI / 2;
+    positions.set(node, { x: Math.cos(angle) * distance, y: Math.sin(angle) * distance });
     if (!showPreview) return;
     node.children.forEach((child, index) => {
       const offset = (index - (node.children.length - 1) / 2) * leafAngle;
@@ -208,7 +216,7 @@ function layout(animate) {
   const coordinates = [...positions.values()];
   // Keep the focused concept centered while reserving room under each point for its label.
   const halfWidth = Math.max(138, ...coordinates.map(({ x }) => Math.abs(x))) + 62;
-  const halfHeight = Math.max(124, ...coordinates.map(({ y }) => Math.abs(y))) + 52;
+  const halfHeight = Math.max(124, ...[...positions].map(([node, { y }]) => Math.abs(y) + node.r)) + 42;
   const deltaX = halfWidth - world.width / 2;
   const deltaY = halfHeight - world.height / 2;
   Object.assign(world, { width: 2 * halfWidth, height: 2 * halfHeight });
@@ -240,7 +248,8 @@ function layout(animate) {
     if (!animate) node.alpha = Number(node.visible);
     if (node === center) node.button.setAttribute('aria-current', 'true');
     else node.button.removeAttribute('aria-current');
-    node.button.setAttribute('aria-description', node === center && center.parent ? '한 단계 위로 이동' : '');
+    const hint = node === center && center.parent ? ' · 선택하면 한 단계 위로 이동' : '';
+    node.button.setAttribute('aria-description', `글 ${node.issueIds.length}편${hint}`);
   }
   activeNodes = [...positions.keys()];
   activeEdges = edges.filter(({ source, target }) => positions.has(source) && positions.has(target));
@@ -315,8 +324,10 @@ function updateCamera() {
 }
 
 function fit() {
-  const scale = clamp(Math.min((size.width - 12) / world.width, (size.height - 12) / world.height), minZoom, 1.15);
-  Object.assign(camera, { scale, x: (size.width - world.width * scale) / 2, y: (size.height - world.height * scale) / 2 });
+  const top = controls.offsetTop + controls.offsetHeight + 6;
+  const availableHeight = Math.max(1, size.height - top - 6);
+  const scale = clamp(Math.min((size.width - 12) / world.width, availableHeight / world.height), minZoom, 1.15);
+  Object.assign(camera, { scale, x: (size.width - world.width * scale) / 2, y: top + (availableHeight - world.height * scale) / 2 });
   updateCamera();
 }
 

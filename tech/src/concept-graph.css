@@ -16,14 +16,16 @@
 .concept-lines, .concept-nodes { position: absolute; inset: 0; width: 100%; height: 100%; }
 .concept-lines { pointer-events: none; }
 .concept-line { stroke: var(--concept-edge); stroke-width: 1px; vector-effect: non-scaling-stroke; }
-.concept-line[data-adjacent] { stroke: var(--accent); }
+.concept-line[data-adjacent] { stroke: color-mix(in srgb, var(--concept-edge) 72%, var(--accent)); }
 .concept-point {
   --concept-point: var(--accent);
+  --concept-radius: calc(var(--concept-diameter) / 2);
+  --concept-hit-top: max(20px, calc(var(--concept-radius) + 5px));
   position: absolute;
-  top: -20px;
+  top: calc(-1 * var(--concept-hit-top));
   left: -58px;
   width: 116px;
-  height: 55px;
+  height: calc(var(--concept-hit-top) + var(--concept-radius) + 32px);
   padding: 0;
   background: transparent;
   color: var(--ink);
@@ -40,7 +42,7 @@
 .concept-viewport[data-dragging] .concept-point { cursor: grabbing; }
 .concept-dot {
   position: absolute;
-  top: 20px;
+  top: var(--concept-hit-top);
   left: 50%;
   translate: -50% -50%;
   width: var(--concept-diameter);
@@ -50,7 +52,7 @@
 }
 .concept-label {
   position: absolute;
-  top: calc(25px + var(--concept-diameter) / 2);
+  top: calc(var(--concept-hit-top) + 5px + var(--concept-radius));
   left: 50%;
   translate: -50% 0;
   width: max-content;
