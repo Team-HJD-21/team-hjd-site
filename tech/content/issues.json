@@ -841,7 +841,7 @@
     "question": "패킷 번호가 0으로 돌아왔는데 왜 최신 위치를 버릴까요?",
     "summary": "65535 다음의 0과 1은 더 최신일 수 있습니다. 번호의 순환 거리와 반 범위 제약으로 역순 패킷을 구별하고 Unreal Engine의 전송 윈도와 연결합니다.",
     "date": "2026-12-09",
-    "status": "scheduled",
+    "status": "published",
     "publishAt": "2026-12-09T11:57:00+09:00",
     "source": "content/issues/note-2026-12-09-sequence-number-wraparound.md",
     "assetDirectory": "assets/issues/note-2026-12-09-sequence-number-wraparound",
@@ -853,6 +853,7 @@
       "cpp",
       "unreal-engine",
       "technical-explainer"
-    ]
+    ],
+    "publishedAt": "2026-12-09T11:46:11.229Z"
   }
 ]
