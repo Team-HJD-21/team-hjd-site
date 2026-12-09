@@ -894,5 +894,17 @@
       "inverse transpose",
       "inverse-transpose normal transform"
     ]
+  },
+  {
+    "id": "sequence-number-wraparound",
+    "group": "기법·원리",
+    "ko": "순번 순환 비교",
+    "en": "Sequence Number Wraparound",
+    "aliases": [
+      "패킷 번호 순환",
+      "일련번호 비교",
+      "serial number arithmetic",
+      "sequence number wrap-around"
+    ]
   }
 ]
