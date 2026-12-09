@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 372" width="620" height="372" role="img" aria-labelledby="title desc">
+  <title id="title">TAA에서 과거 밝기를 처리하는 세 방법</title>
+  <desc id="desc">현재 벽 밝기 0.20, 이전 프레임의 밝기 0.85. 이력을 그대로 섞으면 0.785, 이웃 범위로 제한하면 0.245, 이력을 폐기하면 0.200입니다.</desc>
+  <rect width="620" height="372" rx="16" fill="#0d161c"/>
+  <g font-family="system-ui, sans-serif" fill="#f2f0e9">
+    <text x="32" y="51" font-size="30" font-weight="700">과거 밝기는 얼마나 남을까요?</text>
+    <text x="32" y="89" fill="#b5c0c6" font-size="23">현재 벽 0.20 · 이전 프레임 0.85</text>
+    <rect x="26" y="113" width="568" height="70" rx="10" fill="#1c2a34"/>
+    <rect x="26" y="192" width="568" height="70" rx="10" fill="#1c2a34"/>
+    <rect x="26" y="271" width="568" height="70" rx="10" fill="#1c2a34"/>
+    <g font-size="24">
+      <text x="45" y="156">그대로 누적</text>
+      <text x="45" y="235">범위 제한</text>
+      <text x="45" y="314">이력 폐기</text>
+    </g>
+    <rect x="225" y="140" width="236" height="16" rx="5" fill="#efbb9f"/>
+    <rect x="225" y="219" width="74" height="16" rx="5" fill="#d9eea6"/>
+    <rect x="225" y="298" width="60" height="16" rx="5" fill="#d9eea6"/>
+    <g text-anchor="end" font-size="28" font-weight="700">
+      <text x="570" y="157" fill="#efbb9f">0.785</text>
+      <text x="570" y="236">0.245</text>
+      <text x="570" y="315">0.200</text>
+    </g>
+  </g>
+</svg>
