@@ -4,6 +4,7 @@ import { loadContent } from './content.mjs';
 import { publicationVersion } from './publication-version.mjs';
 import { fileURLToPath } from 'node:url';
 import { waitForLiveIssue, deliverBatches } from './delivery-client.mjs';
+import { DELAY_NOTICE } from '../src/delay-notice.mjs';
 const site='https://tech.teamhjd.com';
 const ids=(process.env.ISSUE_IDS||'').split(',').filter(Boolean);
 const expectedDate=process.env.ISSUE_DATE;
@@ -12,6 +13,21 @@ async function oidcToken(){
  if(!auth.ok)throw new Error('Actions OIDC unavailable.');
  const {value}=await auth.json();if(!value)throw new Error('Missing OIDC token.');
  console.log(`::add-mask::${value}`);return value;
+}
+if (process.argv.includes('--notice')) {
+ const {NOTICE_ID, NOTICE_DRY_RUN} = process.env;
+ if (NOTICE_ID !== DELAY_NOTICE.id || !['true','false'].includes(NOTICE_DRY_RUN)) throw new Error('Expected the exact service notice and explicit dry-run flag.');
+ const dryRun = NOTICE_DRY_RUN === 'true';
+ const url = await fetch(DELAY_NOTICE.url,{redirect:'error',signal:AbortSignal.timeout(20000)});
+ if (!url.ok) throw new Error('Notice links to an unavailable article.');
+ await url.body?.cancel();
+ const result = await deliverBatches(NOTICE_ID,{
+  expectedDate:DELAY_NOTICE.date,notice:true,dryRun,tokenProvider:oidcToken,
+  onResult:counts=>console.log(JSON.stringify(counts))
+ });
+ console.log(JSON.stringify({stage:dryRun?'notice_dry_run':'notice_delivery_complete',...result}));
+ if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY,`## 운영 안내 메일\n\n${JSON.stringify(result)}\n`);
+ process.exit(0);
 }
 if(process.argv.includes('--check')){
  const token=await oidcToken();

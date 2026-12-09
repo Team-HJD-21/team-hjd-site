@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {handleSubscription,CONSENT_VERSION,SITE,verifyActionsToken} from './subscriptions.mjs';
 import {renderEmail} from './email-template.mjs';
+import {DELAY_NOTICE} from './delay-notice.mjs';
 function database() {
  const raw=new DatabaseSync(':memory:');
  const db={raw,async exec(sql){raw.exec(sql);},async batch(statements){raw.exec('BEGIN');try{const results=[];for(const s of statements)results.push(await s.run());raw.exec('COMMIT');return results;}catch(e){raw.exec('ROLLBACK');throw e;}},prepare(sql){let args=[];const s=raw.prepare(sql);return {bind(...v){args=v;return this;},async run(){return {meta:{changes:Number(s.run(...args).changes)}};},async first(){return s.get(...args)||null;},async all(){return {results:s.all(...args)};}};}};
@@ -18,8 +19,8 @@ async function signedToken(overrides={}) {
  const signature=await crypto.subtle.sign('RSASSA-PKCS1-v1_5',keys.privateKey,Buffer.from(`${head}.${body}`));
  return {token:`${head}.${body}.${b64(signature)}`,jwk,now};
 }
-function fixture({provider='ok',auth}={}) {
- const db=database(), sent=[];let time=Date.parse('2026-11-03T03:00:00Z');
+function fixture({provider='ok',auth,initialTime='2026-11-03T03:00:00Z'}={}) {
+ const db=database(), sent=[];let time=Date.parse(initialTime);
  const env={DB:db,TOKEN_SECRET:'a'.repeat(48),RESEND_API_KEY:'fake-test-only'};
  const fetcher=async(url,options)=>{
   if(url.includes('/.well-known/jwks'))return Response.json({keys:[auth.jwk]});
@@ -97,6 +98,69 @@ test('Actions OIDC requires a valid signature, audience, main branch and exact w
  const valid=await signedToken();const fetcher=async()=>Response.json({keys:[valid.jwk]});assert.equal(await verifyActionsToken(valid.token,fetcher,valid.now),true);
  assert.equal(await verifyActionsToken(valid.token+'x',fetcher,valid.now),false);
  for(const override of [{aud:'wrong'},{sub:'repo:other:ref:refs/heads/main'},{ref:'refs/heads/other'},{exp:valid.now-1},{workflow_ref:'other.yml'}]){const item=await signedToken(override);assert.equal(await verifyActionsToken(item.token,async()=>Response.json({keys:[item.jwk]}),item.now),false);}
+});
+
+test('the exact approved notice is manual, checks eligibility without sending, and sends once with unsubscribe', async () => {
+ const at = DELAY_NOTICE.audienceCutoff;
+ const tokenClaims = {iat:at,nbf:at-1,exp:at+600};
+ const scheduled = await signedToken({...tokenClaims,event_name:'schedule'});
+ const scheduledFixture = fixture({auth:scheduled,initialTime:new Date(at*1000).toISOString()});
+ const endpoint = '/api/internal/deliver-notice';
+ const request = {noticeId:DELAY_NOTICE.id,dryRun:true};
+ assert.equal((await scheduledFixture.call(endpoint,request,{authorization:`Bearer ${scheduled.token}`})).status,401);
+
+ const auth = await signedToken({...tokenClaims,event_name:'workflow_dispatch'});
+ const f = fixture({auth,initialTime:new Date(at*1000).toISOString()});
+ const headers = {authorization:`Bearer ${auth.token}`};
+ await f.call('/api/subscribe',f.consent);
+ await f.call('/api/confirm',{token:f.token()});
+ await f.call('/api/subscribe',{...f.consent,email:'pending@example.com'});
+ await f.call('/api/subscribe',{...f.consent,email:'later@example.com'});
+ const laterToken = f.sent[2].text.match(/confirm\/\?token=([\w-]+)/)[1];
+ f.advance(1);
+ await f.call('/api/confirm',{token:laterToken});
+
+ assert.equal((await f.call(endpoint,{...request,body:'unapproved'},headers)).status,409);
+ const preview = await f.call(endpoint,request,headers);
+ assert.equal(preview.status,200);
+ const estimate = await preview.json();
+ assert.equal(estimate.remaining,1);
+ assert.equal(estimate.appRemaining,87);
+ assert.equal(estimate.queued,0);
+ assert.equal(f.sent.length,3);
+
+ const delivered = await f.call(endpoint,{...request,dryRun:false},headers);
+ assert.equal(delivered.status,200);
+ assert.equal((await delivered.json()).queued,1);
+ const mail = f.sent[3];
+ assert.deepEqual(mail.to,[f.consent.email]);
+ assert.equal(mail.subject,DELAY_NOTICE.subject);
+ assert.match(mail.html,/href="https:\/\/tech.teamhjd.com\/concepts\/"/);
+ assert.match(mail.text,/매일의 노트를 기다려 주신 독자 여러분께 죄송합니다\./);
+ assert.equal(mail.headers['List-Unsubscribe-Post'],'List-Unsubscribe=One-Click');
+ const retry = await f.call(endpoint,{...request,dryRun:false},headers);
+ assert.equal((await retry.json()).queued,0);
+ assert.equal(f.sent.length,4);
+ const receipt = await f.db.prepare("SELECT receipt,purpose FROM deliveries WHERE purpose='notice'").first();
+ assert.match(receipt.receipt,/^notice:publication-delay-2026-12-09:/);
+ const midnight = Date.parse('2026-12-10T00:00:00+09:00') / 1000;
+ const nextDay = await signedToken({iat:midnight,nbf:midnight-1,exp:midnight+600,event_name:'workflow_dispatch'});
+ const expired = fixture({auth:nextDay,initialTime:new Date(midnight*1000).toISOString()});
+ assert.equal((await expired.call(endpoint,request,{authorization:`Bearer ${nextDay.token}`})).status,409);
+});
+
+test('the notice fails before sending when the eligible audience exceeds the shared quota', async () => {
+ const at = DELAY_NOTICE.audienceCutoff;
+ const auth = await signedToken({iat:at,nbf:at-1,exp:at+600,event_name:'workflow_dispatch'});
+ const f = fixture({auth,initialTime:new Date(at*1000).toISOString()});
+ await f.call('/api/subscribe',f.consent);
+ await f.call('/api/confirm',{token:f.token()});
+ await f.db.prepare('UPDATE limits SET count=90 WHERE bucket=?').bind('mail:2026-12-09').run();
+ const response = await f.call('/api/internal/deliver-notice',{noticeId:DELAY_NOTICE.id,dryRun:false},{authorization:`Bearer ${auth.token}`});
+ assert.equal(response.status,503);
+ assert.equal((await response.json()).appRemaining,0);
+ assert.equal(f.sent.length,1);
+ assert.equal((await f.db.prepare("SELECT COUNT(*) AS n FROM deliveries WHERE purpose='notice'").first()).n,0);
 });
 test('only confirmed readers receive an issue; receipts prevent duplicates and unsubscribe deletes email',async()=>{
  const auth=await signedToken(),f=fixture({auth}),headers={authorization:`Bearer ${auth.token}`};
