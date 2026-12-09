@@ -6,7 +6,8 @@ on:
     types: [completed]
     branches: [main]
   schedule:
-    # Successful main validation starts the primary worker; cron is a fallback.
+    # Start waiting before noon when the day's issue was prepared in advance.
+    - cron: '17 2 * * *'
     - cron: '57 2 * * *'
     - cron: '3,9,17,23 3 * * *'
     - cron: '47 3-13 * * *'

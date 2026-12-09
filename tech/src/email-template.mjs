@@ -21,6 +21,11 @@ const messages = {
     label: '오늘의 게임 개발 노트',
     action: '웹에서 노트 읽기',
     unsubscribeLabel: '구독 해지하기'
+  },
+  notice: {
+    label: '겜붕이의 노트 운영 안내',
+    action: '웹에서 노트 읽기',
+    unsubscribeLabel: '구독 해지하기'
   }
 };
 
@@ -43,7 +48,7 @@ export function renderEmail({ purpose, subject, text, date, url, unsubscribe }) 
   if (!copy) throw new Error('Unknown subscription email purpose.');
   const issue = purpose === 'issue';
   const dateLabel = issue ? formatDate(date) : '';
-  const preview = issue ? previewExcerpt([dateLabel, text].filter(Boolean).join(' · '), 85) : copy.preview;
+  const preview = copy.preview ?? previewExcerpt([dateLabel, text].filter(Boolean).join(' · '), 85);
   const canUnsubscribeSeparately = Boolean(unsubscribe && unsubscribe !== url);
   const heading = dateLabel ? `${dateLabel} · ${copy.label}` : copy.label;
   const mailBody = esc(text).replaceAll('\n', '<br>');

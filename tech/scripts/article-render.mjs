@@ -60,13 +60,16 @@ export async function renderArticle(project, issue, document, { assetVersions } 
   return { body, toc };
 }
 
-// Render candidates in memory and their Pandoc temporary folder only. Keep the
-// normal public issue list and every dist file independent of this selection.
-export async function preflightScheduled(project, allIssues, documents, { today = todayInSeoul(), issueId } = {}) {
+export function scheduledCandidates(allIssues, { today = todayInSeoul(), issueId } = {}) {
   const candidates = issueId === undefined
     ? allIssues.filter(issue => issue.status === 'scheduled' && issue.date >= today)
     : allIssues.filter(issue => issue.id === issueId && ['scheduled', 'published'].includes(issue.status));
   if (issueId !== undefined && candidates.length !== 1) throw new Error(`No scheduled or published preflight issue: ${issueId}`);
+  return candidates;
+}
+
+export async function preflightScheduled(project, allIssues, documents, options) {
+  const candidates = scheduledCandidates(allIssues, options);
   for (const issue of candidates) await renderArticle(project, issue, documents.get(issue.id));
   return candidates.map(issue => issue.id);
 }

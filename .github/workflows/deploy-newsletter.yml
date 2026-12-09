@@ -72,12 +72,16 @@ jobs:
         if: ${{ !cancelled() && steps.node.outcome == 'success' }}
         working-directory: tech
         run: npm run test:ci
-      - name: Render scheduled candidates and build public content
-        id: build
+      - name: Install the same Pandoc package as the release runner
+        id: pandoc
         if: ${{ !cancelled() && steps.content.outcome == 'success' && steps.tests.outcome == 'success' }}
+        run: |
+          sudo apt-get update && sudo apt-get install --yes --no-install-recommends pandoc
+          pandoc --version
+      - name: Verify isolated publication previews and build public content
+        id: build
+        if: ${{ !cancelled() && steps.pandoc.outcome == 'success' }}
         working-directory: tech
-        env:
-          PANDOC_PATH: /tmp/gambungi-ci-bootstrap-pandoc
         run: npm run build:cloudflare -- --build-only --check-scheduled
       - name: Save validated static website artifact
         id: site_artifact
@@ -93,7 +97,7 @@ jobs:
         if: always()
         env:
           RESULT_KIND: validation
-          REQUIRED_STEPS: checkout,node,content,tests,build,site_artifact
+          REQUIRED_STEPS: checkout,node,content,tests,pandoc,build,site_artifact
           STEP_RESULTS: ${{ toJSON(steps) }}
           RESULT_PHASE: artifact
         run: |
@@ -119,7 +123,7 @@ jobs:
         if: always()
         env:
           RESULT_KIND: validation
-          REQUIRED_STEPS: checkout,node,content,tests,build,site_artifact,result,upload_result
+          REQUIRED_STEPS: checkout,node,content,tests,pandoc,build,site_artifact,result,upload_result
           STEP_RESULTS: ${{ toJSON(steps) }}
           RESULT_PHASE: final
         run: |

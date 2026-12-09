@@ -9,12 +9,8 @@ const hash = value => createHash('sha256').update(value).digest('hex');
 const escapeHtml = s => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 
 // Deliberately no authenticated API calls: this inspection can only GET public files.
-export async function inspectLive(project, issueId, fetcher = fetch) {
-  const { loadContent } = await import('./content.mjs');
-  const { allIssues, documents } = await loadContent(project);
-  const issue = allIssues.find(item => item.id === issueId);
-  assert.ok(issue, 'Unknown inspection issue');
-  if (issue.status !== 'published') return { issueId, readOnly: true, state: 'not_published', mailSent: false };
+export async function inspectPublication(project, dist, issue, document, fetcher) {
+  const issueId = issue.id;
   async function get(path) {
     const url = new URL(path, site);
     assert.equal(url.origin, site, 'Inspection must stay on the public site');
@@ -27,13 +23,13 @@ export async function inspectLive(project, issueId, fetcher = fetch) {
   assert.ok(live, 'Published issue missing from production manifest');
   assert.equal(live.date, issue.date); assert.equal(live.title, issue.title);
   assert.equal(live.url, `${site}/${issue.date}/${issue.slug}/`);
-  const contentVersion=await publicationVersion(project,issue,documents.get(issueId));
+  const contentVersion=await publicationVersion(project,issue,document);
   assert.equal(live.contentVersion,contentVersion,'Live manifest content version differs from validated source');
   const html = (await get(live.url)).toString('utf8');
   assert.ok(html.includes(escapeHtml(issue.title)), 'Article title not present');
   assert.ok(html.includes('오늘 얻어갈 것'), 'Takeaway section not present');
   assert.ok(html.includes(`<meta name="note-content-version" content="${contentVersion}">`),'Article content version differs from validated source');
-  const document = documents.get(issueId), versions = new Map();
+  const versions = new Map();
   for (const name of document.assets) {
     const local = await readFile(join(project, issue.assetDirectory, name));
     const version = hash(local).slice(0,12); versions.set(name, version);
@@ -45,10 +41,19 @@ export async function inspectLive(project, issueId, fetcher = fetch) {
   assert.equal(md, expected, 'Standalone Markdown differs from source');
   const zip = await get(`/downloads/${issueId}.zip`);
   assert.equal(zip.readUInt32LE(0), 0x04034b50, 'Invalid ZIP header');
-  const builtZip = await readFile(join(project, 'dist/downloads', `${issueId}.zip`));
+  const builtZip = await readFile(join(dist, 'downloads', `${issueId}.zip`));
   assert.equal(hash(zip), hash(builtZip), 'ZIP differs from the rebuilt source');
   assert.ok((await get('/feed.xml')).toString('utf8').includes(live.url), 'RSS is missing the dated article URL');
   return { issueId, date: issue.date, url: live.url, readOnly: true, networkMethods: ['GET'], article: 'ok', markdown: 'ok', zip: 'ok', imagesVerified: document.assets.length, rss: 'ok', mailSent: false };
+}
+
+export async function inspectLive(project, issueId, fetcher = fetch) {
+  const { loadContent } = await import('./content.mjs');
+  const { allIssues, documents } = await loadContent(project);
+  const issue = allIssues.find(item => item.id === issueId);
+  assert.ok(issue, 'Unknown inspection issue');
+  if (issue.status !== 'published') return { issueId, readOnly: true, state: 'not_published', mailSent: false };
+  return inspectPublication(project, join(project, 'dist'), issue, documents.get(issueId), fetcher);
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const project = fileURLToPath(new URL('../', import.meta.url));
