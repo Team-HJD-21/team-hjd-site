@@ -1,5 +1,7 @@
 # TeamHJD public website
 
+- 가로 스크롤 수정 (2026-12-09): hero 배경과 유성 레이어의 `100vw`가 세로 스크롤바 영역까지 포함해 문서 오른쪽으로 약 8px 넘쳤습니다. `#main`에 `overflow-x:clip`을 적용해 전체 폭 배경은 유지하며 페이지 경계 밖의 장식만 자릅니다. Chromium 실제 미리보기에서 1920·1440·1280·1024·768·390px 모두 `scrollWidth === clientWidth`, 유성 표시와 세로 스크롤을 확인했습니다.
+
 - 공통 브라우저 탭 아이콘: [scripts/favicon-brand.md](scripts/favicon-brand.md). 원본 손그림 로켓을 보존한 7종 서비스 배포본은 `assets/favicons/v1/`, 크기·무결성 검사는 `node scripts/check-favicons.mjs`를 사용합니다.
 
 - Footer ‘관련 사이트’에 [겜붕이의 노트](https://tech.teamhjd.com/)를 연결합니다. 메인·게임·프레스·생성 팀 프로필의 기존 메뉴 범위를 유지하고 고유명은 모든 언어에서 동일하게 표시합니다. 뉴스레터 콘텐츠·배포는 `tech/` 담당 작업에서 관리합니다.
