@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="370" viewBox="0 0 640 370" role="img" aria-labelledby="title desc">
+<title id="title">패킷 번호의 순환과 역순 도착</title>
+<desc id="desc">송신은 65534, 65535, 0, 1 순서. 수신은 65534, 65535, 1, 0 순서. 마지막 0은 과거 번호로 버린다.</desc>
+<rect width="640" height="370" rx="14" fill="#080f17"/>
+<g font-family="sans-serif" fill="#f3f0e8">
+<text x="24" y="35" font-size="24" font-weight="bold">16-bit sequence wraparound</text>
+<rect x="16" y="50" width="608" height="114" rx="10" fill="#13202c"/>
+<text x="32" y="77" font-size="20">송신 순서</text>
+<rect x="32" y="94" width="120" height="48" rx="6" fill="#304453"/><text x="92" y="125" text-anchor="middle" font-size="25" fill="#f3f0e8">65534</text><rect x="180" y="94" width="120" height="48" rx="6" fill="#304453"/><text x="240" y="125" text-anchor="middle" font-size="25" fill="#f3f0e8">65535</text><rect x="328" y="94" width="120" height="48" rx="6" fill="#d9eea6"/><text x="388" y="125" text-anchor="middle" font-size="25" fill="#080f17">0</text><rect x="476" y="94" width="120" height="48" rx="6" fill="#d9eea6"/><text x="536" y="125" text-anchor="middle" font-size="25" fill="#080f17">1</text>
+<path d="M154 118 H174 M167 111 L174 118 L167 125 M302 118 H322 M315 111 L322 118 L315 125 M450 118 H470 M463 111 L470 118 L463 125" fill="none" stroke="#a2afab" stroke-width="2"/>
+<rect x="16" y="174" width="608" height="156" rx="10" fill="#13202c"/>
+<text x="32" y="202" font-size="20">도착 순서 / 처리</text>
+<rect x="32" y="217" width="120" height="47" rx="6" fill="#304453" /><text x="92" y="247" text-anchor="middle" font-size="25" fill="#f3f0e8">65534</text><text x="92" y="289" text-anchor="middle" font-size="19" fill="#d9eea6">초기 등록</text><text x="92" y="313" text-anchor="middle" font-size="17" fill="#a2afab">—</text><rect x="180" y="217" width="120" height="47" rx="6" fill="#304453" /><text x="240" y="247" text-anchor="middle" font-size="25" fill="#f3f0e8">65535</text><text x="240" y="289" text-anchor="middle" font-size="19" fill="#d9eea6">적용</text><text x="240" y="313" text-anchor="middle" font-size="17" fill="#a2afab">d = 1</text><rect x="328" y="217" width="120" height="47" rx="6" fill="#d9eea6" /><text x="388" y="247" text-anchor="middle" font-size="25" fill="#080f17">1</text><text x="388" y="289" text-anchor="middle" font-size="19" fill="#d9eea6">적용</text><text x="388" y="313" text-anchor="middle" font-size="17" fill="#a2afab">d = 2</text><rect x="476" y="217" width="120" height="47" rx="6" fill="#304453" stroke="#a2afab" stroke-dasharray="5 4"/><text x="536" y="247" text-anchor="middle" font-size="25" fill="#f3f0e8">0</text><text x="536" y="289" text-anchor="middle" font-size="19" fill="#a2afab">폐기</text><text x="536" y="313" text-anchor="middle" font-size="17" fill="#a2afab">d = 65535</text>
+<path d="M154 240 H174 M167 233 L174 240 L167 247 M302 240 H322 M315 233 L322 240 L315 247 M450 240 H470 M463 233 L470 240 L463 247" fill="none" stroke="#a2afab" stroke-width="2"/>
+<text x="320" y="355" text-anchor="middle" font-size="20" fill="#d9eea6">마지막 적용 번호: 1</text>
+</g></svg>
