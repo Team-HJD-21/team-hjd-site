@@ -1,7 +1,7 @@
 import {selectPeople,pagePeople,duration,shouldAutoRefresh} from './audience.mjs';
 (()=>{'use strict';
 const $=id=>document.getElementById(id),num=n=>Number(n||0).toLocaleString('ko-KR'),time=s=>new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(new Date(s));
-const purpose={confirm:'구독 인증',issue:'정기 메일',manage:'구독 관리'},states={queued:'API 수락',pending:'처리 확인 필요',uncertain:'응답 확인 필요',rejected:'제공자 거절',quota:'한도 차단',cancelled:'발송 취소'};
+const purpose={confirm:'구독 인증',issue:'정기 메일',notice:'운영 안내',manage:'구독 관리'},states={queued:'API 수락',pending:'처리 확인 필요',uncertain:'응답 확인 필요',rejected:'제공자 거절',quota:'한도 차단',cancelled:'발송 취소'};
 let initialized=false,lastGenerated='',lastRefresh=0,report=null,personStatus='active',personPage=1,detailId=null;
 const fullTime=value=>value?new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(value)):'—';
 function emptyRow(target,text,columns){const tr=document.createElement('tr');cell(tr,text,'empty').colSpan=columns;target.append(tr);}

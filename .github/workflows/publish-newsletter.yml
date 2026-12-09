@@ -41,6 +41,10 @@ on:
         description: 'Recovery reason, 10-300 characters; no personal data or secrets'
         type: string
         required: false
+      service_notice_id:
+        description: 'Exact approved one-time service notice ID. Use dry_run first.'
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -54,6 +58,7 @@ jobs:
   release:
     if: >-
       github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_dispatch' || inputs.service_notice_id == '') &&
       (github.event_name != 'workflow_run' ||
       (github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push' &&
@@ -107,6 +112,7 @@ jobs:
           else
             npm run build
           fi
+
       - name: Publish the validated status change without force-pushing
         id: publish
         if: steps.gate.outputs.changed == 'true'
@@ -188,3 +194,24 @@ jobs:
             printf '%s\n' 'Source setup failed; diagnostics could not load.' >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
+
+  service_notice:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.service_notice_id != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Read source for the approved service notice
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+      - name: Process the exact service notice
+        env:
+          NOTICE_ID: ${{ inputs.service_notice_id }}
+          NOTICE_DRY_RUN: ${{ inputs.dry_run }}
+        run: node tech/scripts/deliver.mjs --notice

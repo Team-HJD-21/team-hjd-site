@@ -75,11 +75,11 @@ const COUNT_FIELDS = ['queued', 'duplicate', 'quota', 'rejected', 'uncertain', '
 const ERROR_CODES = new Set([
   'integration_not_configured', 'unauthorized', 'invalid_body', 'invalid_issue',
   'publication_unavailable', 'publication_version_mismatch', 'issue_not_live',
-  'before_release_time', 'service_unavailable', 'not_found'
+  'before_release_time', 'service_unavailable', 'not_found', 'notice_unavailable'
 ]);
-function safeCounts(result, issueId) {
-  if (!result || result.issueId !== issueId) throw new Error('Unexpected delivery issue ID.');
-  const counts = { issueId };
+function safeCounts(result, id, idField) {
+  if (!result || result[idField] !== id) throw new Error('Unexpected delivery target ID.');
+  const counts = { [idField]: id };
   for (const field of COUNT_FIELDS) {
     if (!Number.isSafeInteger(result[field]) || result[field] < 0) throw new Error('Invalid delivery counts.');
     counts[field] = result[field];
@@ -88,14 +88,18 @@ function safeCounts(result, issueId) {
 }
 
 /** This does not receive recipients or mail contents and never resets receipts. */
-export async function deliverBatches(issueId, {
+export async function deliverBatches(id, {
   tokenProvider, fetcher = fetch, maxBatches = 16, onResult = () => {},
-  expectedDate, contentVersion, clock = Date.now
+  expectedDate, contentVersion, clock = Date.now, notice = false, dryRun = false
 } = {}) {
-  checkIssueId(issueId);
+  checkIssueId(id);
   if (typeof tokenProvider !== 'function' || !Number.isSafeInteger(maxBatches) || maxBatches < 1 || maxBatches > 16) {
     throw new Error('Invalid delivery configuration.');
   }
+  if (dryRun && !notice) throw new Error('Use the release dry run for regular issues.');
+  const idField = notice ? 'noticeId' : 'issueId';
+  const path = notice ? '/api/internal/deliver-notice' : '/api/internal/deliver';
+  const payload = notice ? {noticeId:id,dryRun} : {issueId:id,...(contentVersion?{contentVersion}:{})};
   let acceptedThisRun = 0;
   for (let batch = 0; batch < maxBatches; batch++) {
     if (expectedDate !== dateInSeoul(clock())) throw new Error('The Seoul date changed. No further batches sent.');
@@ -103,16 +107,16 @@ export async function deliverBatches(issueId, {
     if (typeof token !== 'string' || !token) throw new Error('Missing OIDC token.');
     let response, result;
     try {
-      response = await fetcher(`${SITE}/api/internal/deliver`, {
+      response = await fetcher(`${SITE}${path}`, {
         method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ issueId, ...(contentVersion?{contentVersion}:{}) }), redirect: 'error', signal: AbortSignal.timeout(90000)
+        body: JSON.stringify(payload), redirect: 'error', signal: AbortSignal.timeout(90000)
       });
       result = await response.json();
     } catch {
       throw new Error('Delivery response is uncertain. No automatic POST retry; preserve receipts and inspect the run/provider records.');
     }
     let counts;
-    try { counts = safeCounts(result, issueId); }
+    try { counts = safeCounts(result, id, idField); }
     catch {
       const code = result?.error;
       if (!response.ok && ERROR_CODES.has(code)) {
@@ -125,7 +129,13 @@ export async function deliverBatches(issueId, {
     if (!response.ok || counts.unresolved || counts.quota || counts.rejected || counts.uncertain) {
       throw new Error(`Delivery needs operator review (HTTP ${response.status}); receipts are preserved.`);
     }
-    if (!counts.remaining) return { issueId, acceptedThisRun, remaining: 0, unresolved: 0 };
+    if (dryRun) {
+      if (result.dryRun !== true || counts.queued !== 0 || !Number.isSafeInteger(result.appRemaining) || result.appRemaining < counts.remaining) {
+        throw new Error('Invalid notice dry-run result.');
+      }
+      return {...counts,dryRun:true,appRemaining:result.appRemaining};
+    }
+    if (!counts.remaining) return { [idField]: id, acceptedThisRun, remaining: 0, unresolved: 0 };
   }
   throw new Error('Unattempted recipients remain after the bounded batch limit; do not reset receipts.');
 }

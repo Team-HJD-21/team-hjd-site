@@ -104,6 +104,22 @@ test('delivery client accepts only allowlisted counts and never supplies recipie
   assert.equal(result.acceptedThisRun, 1);
   assert.equal(logged[0].privateData, undefined);
 });
+test('notice dry run reports capacity and performs only one authenticated preview request', async () => {
+  let calls = 0;
+  const noticeId = 'publication-delay-2026-12-09';
+  const result = await deliverBatches(noticeId, {
+    ...deliveryOptions, notice:true, dryRun:true,
+    fetcher: async (url, options) => {
+      calls++;
+      assert.equal(url, SITE + '/api/internal/deliver-notice');
+      assert.deepEqual(JSON.parse(options.body), {noticeId,dryRun:true});
+      return Response.json({...counts({queued:0,remaining:7}),noticeId,dryRun:true,appRemaining:70});
+    }
+  });
+  assert.equal(calls, 1);
+  assert.equal(result.remaining, 7);
+  assert.equal(result.appRemaining, 70);
+});
 test('an uncertain POST response is not retried', async () => {
   let calls = 0;
   await assert.rejects(deliverBatches(scheduled.id, {

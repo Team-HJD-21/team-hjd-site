@@ -1,6 +1,7 @@
 import {renderEmail} from './email-template.mjs';
 import {monitorSnapshot,encryptMonitorReport,redactMailTokens} from './monitor.mjs';
 import {FEEDBACK_SCHEMA} from './feedback.mjs';
+import {DELAY_NOTICE} from './delay-notice.mjs';
 // Cloudflare Pages + private D1. No subscriber data belongs in the static build.
 export const CONSENT_VERSION = '2026-11-03';
 export const SITE = 'https://tech.teamhjd.com';
@@ -24,6 +25,7 @@ CREATE TABLE IF NOT EXISTS mail_messages(receipt TEXT PRIMARY KEY,subject TEXT N
 `;
 const encoder = new TextEncoder();
 const initialized = new WeakMap();
+const DAILY_MAIL_LIMIT = 90;
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' } });
 const b64 = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/, '');
 const unb64 = s => Uint8Array.from(atob(s.replaceAll('-','+').replaceAll('_','/')), c => c.charCodeAt(0));
@@ -92,16 +94,17 @@ async function send(env, fetcher, db, {receipt, subscriber, purpose, now, subjec
  const reserved = await db.prepare('INSERT OR IGNORE INTO deliveries(receipt,subscriber_id,purpose,state,created_at) VALUES(?,?,?,\'pending\',?)').bind(receipt,subscriber.id,purpose,now).run();
  if (!reserved.meta.changes) return 'duplicate';
  const day = new Date(now*1000).toISOString().slice(0,10);
- if (!await limited(db, `mail:${day}`, 90, now+2*86400)) {
+ if (!await limited(db, `mail:${day}`, DAILY_MAIL_LIMIT, now+2*86400)) {
   await db.prepare("UPDATE deliveries SET state='quota' WHERE receipt=?").bind(receipt).run(); return 'quota';
  }
  const current = await db.prepare('SELECT status FROM subscribers WHERE id=?').bind(subscriber.id).first();
- if (!current || (purpose === 'issue' && current.status !== 'active')) {
+ const bulk = purpose === 'issue' || purpose === 'notice';
+ if (!current || (bulk && current.status !== 'active')) {
   await db.prepare("UPDATE deliveries SET state='cancelled' WHERE receipt=?").bind(receipt).run(); return 'cancelled';
  }
  const message = renderEmail({purpose,subject,text,date,url,unsubscribe});
  const payload = {from:'겜붕이의 노트 <notes@news.teamhjd.com>',reply_to:'support@teamhjd.com',to:[subscriber.email],subject,...message};
- if (unsubscribe && purpose==='issue') payload.headers = {'List-Unsubscribe': `<${unsubscribe.replace('/subscription/unsubscribe/', '/api/unsubscribe')}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click'};
+ if (unsubscribe && bulk) payload.headers = {'List-Unsubscribe': `<${unsubscribe.replace('/subscription/unsubscribe/', '/api/unsubscribe')}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click'};
  await db.prepare('INSERT OR IGNORE INTO mail_messages(receipt,subject,html,text,created_at) VALUES(?,?,?,?,?)').bind(receipt,subject,redactMailTokens(payload.html),redactMailTokens(payload.text),now).run();
  try {
   const response = await fetcher('https://api.resend.com/emails', {method:'POST',headers:{Authorization:`Bearer ${env.RESEND_API_KEY}`,'Content-Type':'application/json','Idempotency-Key':receipt},body:JSON.stringify(payload),signal:AbortSignal.timeout(15000)});
@@ -115,12 +118,13 @@ async function send(env, fetcher, db, {receipt, subscriber, purpose, now, subjec
   await db.prepare("UPDATE deliveries SET state='uncertain' WHERE receipt=?").bind(receipt).run(); return 'uncertain';
  }
 }
-export async function verifyActionsToken(token, fetcher = fetch, now = Date.now()/1000, workflow = 'publish-newsletter.yml') {
+export async function verifyActionsToken(token, fetcher = fetch, now = Date.now()/1000, workflow = 'publish-newsletter.yml', expectedEvent) {
  try {
   const parts = token.split('.'); if(parts.length!==3 || token.length>20000) return false;
   const header = JSON.parse(new TextDecoder().decode(unb64(parts[0])));
   const claims = JSON.parse(new TextDecoder().decode(unb64(parts[1])));
   if(!['publish-newsletter.yml','monitor-newsletter.yml'].includes(workflow)||workflow==='monitor-newsletter.yml'&&claims.event_name!=='workflow_dispatch')return false;
+  if(expectedEvent && claims.event_name !== expectedEvent) return false;
   if(header.alg!=='RS256' || claims.iss!=='https://token.actions.githubusercontent.com' || claims.aud!==SITE || claims.sub!=='repo:Team-HJD-21@183283930/team-hjd-site@1403035183:ref:refs/heads/main' || claims.repository!=='Team-HJD-21/team-hjd-site' || claims.repository_id!=='1403035183' || claims.repository_owner_id!=='183283930' || claims.workflow_ref!==`Team-HJD-21/team-hjd-site/.github/workflows/${workflow}@refs/heads/main` || claims.ref!=='refs/heads/main' || !Number.isFinite(claims.exp) || claims.exp<=now || !Number.isFinite(claims.nbf) || claims.nbf>now+30 || !Number.isFinite(claims.iat) || claims.iat>now+30 || claims.iat<now-900 || claims.exp-claims.iat>900) return false;
   const response = await fetcher('https://token.actions.githubusercontent.com/.well-known/jwks', {signal:AbortSignal.timeout(10000)});
   if(!response.ok) return false;
@@ -130,15 +134,46 @@ export async function verifyActionsToken(token, fetcher = fetch, now = Date.now(
   return await crypto.subtle.verify('RSASSA-PKCS1-v1_5',key,unb64(parts[2]),encoder.encode(`${parts[0]}.${parts[1]}`));
  } catch {return false;}
 }
+
+async function deliverToSubscribers(env, fetcher, pause, {purpose, id, subject, text, date, url, cutoff, now, dryRun = false}) {
+ const db = env.DB;
+ const prefix = `${purpose}:${id}:`;
+ const key = purpose === 'notice' ? 'noticeId' : 'issueId';
+ const eligible = "status='active' AND confirmed_at<=? AND privacy_consent=1 AND email_consent=1 AND overseas_consent=1 AND NOT EXISTS(SELECT 1 FROM deliveries WHERE receipt=? || subscribers.id)";
+ const counts = {queued:0,duplicate:0,quota:0,rejected:0,uncertain:0,cancelled:0};
+ const remaining = async () => (await db.prepare(`SELECT COUNT(*) AS count FROM subscribers WHERE ${eligible}`).bind(cutoff,prefix).first()).count;
+ const unresolved = async () => (await db.prepare("SELECT COUNT(*) AS count FROM deliveries WHERE purpose=? AND receipt LIKE ? AND state IN ('quota','rejected','uncertain','pending')").bind(purpose,`${prefix}%`).first()).count;
+ if (purpose === 'notice') {
+  const day = new Date(now*1000).toISOString().slice(0,10);
+  const usage = await db.prepare('SELECT count FROM limits WHERE bucket=?').bind(`mail:${day}`).first();
+  const appRemaining = Math.max(0, DAILY_MAIL_LIMIT - (usage?.count ?? 0));
+  const pending = await remaining(), failures = await unresolved();
+  if (dryRun || failures || appRemaining < pending) {
+   return json({[key]:id,...counts,dryRun,appRemaining,remaining:pending,unresolved:failures}, failures || appRemaining < pending ? 503 : 200);
+  }
+ }
+ const {results} = await db.prepare(`SELECT id,email FROM subscribers WHERE ${eligible} ORDER BY created_at,id LIMIT 6`).bind(cutoff,prefix).all();
+ for (const subscriber of results) {
+  const unsubscribe = `${SITE}/subscription/unsubscribe/?token=${subscriber.id}.${await sign(env.TOKEN_SECRET,`unsubscribe:${subscriber.id}`)}`;
+  const state = await send(env,fetcher,db,{receipt:`${prefix}${subscriber.id}`,subscriber,purpose,now,subject,text,date,url,unsubscribe});
+  counts[state]++;
+  if (purpose === 'notice' && ['quota','rejected','uncertain'].includes(state)) break;
+  if (state === 'queued') await pause(1000);
+ }
+ const failures = await unresolved();
+ return json({[key]:id,...counts,remaining:await remaining(),unresolved:failures}, failures ? 503 : 200);
+}
+
 export async function handleSubscription(request, env, {fetcher=fetch, clock=()=>Date.now(), pause=ms=>new Promise(resolve=>setTimeout(resolve,ms))} = {}) {
  const now = Math.floor(clock()/1000), path = new URL(request.url).pathname;
  if(path==='/api/status' && request.method==='GET') return json({configured:Boolean(env.DB && env.RESEND_API_KEY && env.TOKEN_SECRET?.length>=32)});
  if(!env.DB || !env.RESEND_API_KEY || typeof env.TOKEN_SECRET!=='string' || env.TOKEN_SECRET.length<32) return json({error:'integration_not_configured',message:'구독 연결을 준비하고 있습니다. 잠시 후 다시 시도해 주세요.'},503);
  if(request.method!=='POST') return json({error:'method_not_allowed'},405);
- const internal = path==='/api/internal/deliver' || path==='/api/internal/check' || path==='/api/internal/monitor';
+ const notice = path === '/api/internal/deliver-notice';
+ const internal = notice || path==='/api/internal/deliver' || path==='/api/internal/check' || path==='/api/internal/monitor';
  const oneClick = path==='/api/unsubscribe' && new URL(request.url).searchParams.has('token');
  if(!internal && !oneClick && !sameOrigin(request)) return json({error:'invalid_origin'},403);
- if(internal && !await verifyActionsToken((request.headers.get('authorization') || '').replace(/^Bearer /,''),fetcher,now,path==='/api/internal/monitor'?'monitor-newsletter.yml':'publish-newsletter.yml')) return json({error:'unauthorized'},401);
+ if(internal && !await verifyActionsToken((request.headers.get('authorization') || '').replace(/^Bearer /,''),fetcher,now,path==='/api/internal/monitor'?'monitor-newsletter.yml':'publish-newsletter.yml',notice?'workflow_dispatch':undefined)) return json({error:'unauthorized'},401);
  let data;
  try {data=oneClick ? {token:new URL(request.url).searchParams.get('token')} : await readJson(request);} catch {return json({error:'invalid_body'},400);}
  const db=env.DB;
@@ -208,6 +243,11 @@ export async function handleSubscription(request, env, {fetcher=fetch, clock=()=
    await db.prepare('DELETE FROM subscribers WHERE id=?').bind(id).run();
    return json({message:'구독이 해지됐으며 이메일 주소를 삭제했습니다. 언제든 다시 찾아와 주세요.'});
   }
+  if(notice) {
+   const today = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(now*1000));
+   if (data?.noticeId !== DELAY_NOTICE.id || typeof data.dryRun !== 'boolean' || Object.keys(data).length !== 2 || today !== DELAY_NOTICE.date || now < DELAY_NOTICE.audienceCutoff) return json({error:'notice_unavailable'},409);
+   return await deliverToSubscribers(env,fetcher,pause,{...DELAY_NOTICE,cutoff:DELAY_NOTICE.audienceCutoff,purpose:'notice',now,dryRun:data.dryRun});
+  }
   if(internal) {
    if(typeof data.issueId!=='string' || !/^[a-z0-9-]{1,80}$/.test(data.issueId)) return json({error:'invalid_issue'},400);
    const response=await fetcher(`${SITE}/publication.json`,{headers:{'Cache-Control':'no-cache'},signal:AbortSignal.timeout(10000)});
@@ -219,17 +259,7 @@ export async function handleSubscription(request, env, {fetcher=fetch, clock=()=
    if(!issue || typeof issue.title!=='string' || typeof issue.summary!=='string' || typeof issue.url!=='string' || !issue.url.startsWith(`${SITE}/${today}/`) || !/^\/[0-9]{4}-[0-9]{2}-[0-9]{2}\/[a-z0-9-]+\/$/.test(new URL(issue.url).pathname) || new URL(issue.url).origin!==SITE) return json({error:'issue_not_live'},409);
    const releaseClock=Object.fromEntries(new Intl.DateTimeFormat('en',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(now*1000)).map(({type,value})=>[type,value]));
    if(Number(releaseClock.hour)*60+Number(releaseClock.minute)<11*60+57) return json({error:'before_release_time'},409);
-   const {results}=await db.prepare("SELECT id,email FROM subscribers WHERE status='active' AND confirmed_at IS NOT NULL AND privacy_consent=1 AND email_consent=1 AND overseas_consent=1 AND NOT EXISTS(SELECT 1 FROM deliveries WHERE receipt=? || subscribers.id) ORDER BY created_at LIMIT 6").bind(`issue:${issue.id}:`).all();
-   const counts={queued:0,duplicate:0,quota:0,rejected:0,uncertain:0,cancelled:0};
-   // Bounded batches respect Workers' subrequest limit and Resend's sending rate.
-   for(const subscriber of results) {
-    const unsubscribe=`${SITE}/subscription/unsubscribe/?token=${subscriber.id}.${await sign(env.TOKEN_SECRET,`unsubscribe:${subscriber.id}`)}`;
-    const state=await send(env,fetcher,db,{receipt:`issue:${issue.id}:${subscriber.id}`,subscriber,purpose:'issue',now,subject:issue.title.slice(0,180),text:issue.summary.slice(0,4000),date:issue.date,url:issue.url,unsubscribe}); counts[state]++;
-    if(state==='queued') await pause(1000);
-   }
-   const pending=await db.prepare("SELECT COUNT(*) AS count FROM subscribers WHERE status='active' AND NOT EXISTS(SELECT 1 FROM deliveries WHERE receipt=? || subscribers.id)").bind(`issue:${issue.id}:`).first();
-   const failures=await db.prepare("SELECT COUNT(*) AS count FROM deliveries WHERE purpose='issue' AND receipt LIKE ? AND state IN ('quota','rejected','uncertain','pending')").bind(`issue:${issue.id}:%`).first();
-   return json({issueId:issue.id,...counts,remaining:pending.count,unresolved:failures.count},failures.count ? 503 : 200);
+   return await deliverToSubscribers(env,fetcher,pause,{id:issue.id,purpose:'issue',now,cutoff:now,subject:issue.title.slice(0,180),text:issue.summary.slice(0,4000),date:issue.date,url:issue.url});
   }
   return json({error:'not_found'},404);
  } catch {return json({error:'service_unavailable',message:'잠시 후 다시 시도해 주세요.'},503);}

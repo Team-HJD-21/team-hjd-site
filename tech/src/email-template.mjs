@@ -21,6 +21,13 @@ const messages = {
     label: '오늘의 게임 개발 노트',
     action: '웹에서 노트 읽기',
     unsubscribeLabel: '구독 해지하기'
+  },
+  notice: {
+    label: '겜붕이의 노트 운영 안내',
+    action: '웹에서 노트 읽기',
+    secondaryUrl: `${SITE}/concepts/`,
+    secondaryAction: '개념 그래프 둘러보기',
+    unsubscribeLabel: '구독 해지하기'
   }
 };
 
@@ -42,17 +49,19 @@ export function renderEmail({ purpose, subject, text, date, url, unsubscribe }) 
   const copy = messages[purpose];
   if (!copy) throw new Error('Unknown subscription email purpose.');
   const issue = purpose === 'issue';
+  const title = purpose === 'notice' ? subject.replace(/^\[겜붕이의 노트\] /, '') : subject;
   const dateLabel = issue ? formatDate(date) : '';
-  const preview = issue ? previewExcerpt([dateLabel, text].filter(Boolean).join(' · '), 85) : copy.preview;
+  const preview = copy.preview ?? previewExcerpt([dateLabel, text].filter(Boolean).join(' · '), 85);
   const canUnsubscribeSeparately = Boolean(unsubscribe && unsubscribe !== url);
   const heading = dateLabel ? `${dateLabel} · ${copy.label}` : copy.label;
   const mailBody = esc(text).replaceAll('\n', '<br>');
 
   const message = [
     heading,
-    subject,
+    title,
     `${issue ? '이번 노트의 핵심\n' : ''}${text}`,
     `${purpose === 'manage' ? '구독 해지' : copy.action}: ${url}`,
+    copy.secondaryUrl ? `${copy.secondaryAction}: ${copy.secondaryUrl}` : null,
     copy.note,
     canUnsubscribeSeparately ? `구독 해지: ${unsubscribe}` : null,
     `구독 관리: ${MANAGE_URL}\n개인정보 안내: ${PRIVACY_URL}\nby TeamHJD`
@@ -95,12 +104,13 @@ export function renderEmail({ purpose, subject, text, date, url, unsubscribe }) 
         </td></tr>
         <tr><td class="card" bgcolor="#ffffff" style="padding:28px 30px 32px;border:1px solid #d3dbd7;border-top:0;border-radius:0 0 16px 16px">
           <p class="meta" style="margin:0 0 10px;color:#43554d;font-size:14px;line-height:1.6;font-weight:bold">${esc(heading)}</p>
-          <h1 class="headline" style="margin:0 0 22px;color:#16252d;font-size:28px;line-height:1.4;word-break:keep-all;overflow-wrap:anywhere">${esc(subject)}</h1>
+          <h1 class="headline" style="margin:0 0 22px;color:#16252d;font-size:28px;line-height:1.4;word-break:keep-all;overflow-wrap:anywhere">${esc(title)}</h1>
           ${issue ? '<p class="meta" style="margin:0 0 4px;color:#43554d;font-size:14px;line-height:1.6;font-weight:bold">이번 노트의 핵심</p>' : ''}
           <p class="body-text" style="margin:0 0 22px;color:#24333c;font-size:16px;line-height:1.8;overflow-wrap:anywhere">${mailBody}</p>
           <table role="presentation" cellspacing="0" cellpadding="0"><tr><td bgcolor="#d9eea6" style="border-radius:8px;mso-padding-alt:12px 18px">
             <a href="${esc(url)}" style="display:inline-block;padding:12px 18px;mso-padding-alt:0;color:#142015;font-size:16px;line-height:24px;font-weight:bold;text-decoration:none">${copy.action}</a>
           </td></tr></table>
+          ${copy.secondaryUrl ? `<p style="margin:14px 0 0"><a class="foot-link" href="${copy.secondaryUrl}" style="color:#30443a;text-decoration:underline;font-weight:bold">${copy.secondaryAction}</a></p>` : ''}
           ${copy.note ? `<p class="note" style="margin:16px 0 0;color:#46564f;font-size:14px;line-height:1.65">${copy.note}</p>` : ''}
         </td></tr>
         <tr><td class="footer" style="padding:18px 4px;color:#46564f;font-size:14px;line-height:1.8">
