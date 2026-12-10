@@ -906,5 +906,16 @@
       "serial number arithmetic",
       "sequence number wrap-around"
     ]
+  },
+  {
+    "id": "temporal-anti-aliasing",
+    "group": "기법·원리",
+    "ko": "시간적 안티앨리어싱",
+    "en": "Temporal Anti-Aliasing",
+    "aliases": [
+      "TAA",
+      "Temporal Antialiasing",
+      "시간적 앤티앨리어싱"
+    ]
   }
 ]
