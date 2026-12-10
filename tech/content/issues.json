@@ -855,5 +855,27 @@
       "technical-explainer"
     ],
     "publishedAt": "2026-12-09T11:46:11.229Z"
+  },
+  {
+    "id": "note-2026-12-10-taa-history-reprojection",
+    "slug": "taa-history-reprojection",
+    "title": "카메라를 움직였더니 왜 캐릭터 뒤에 잔상이 남을까요?",
+    "description": "TAA가 모션 벡터로 지난 화면을 찾아오는 과정과, 값 하나를 제한해 잔상을 줄이는 방법을 알아봅니다.",
+    "question": "카메라를 움직였더니 왜 캐릭터 뒤에 잔상이 남을까요?",
+    "summary": "TAA는 모션 벡터로 같은 표면의 이력을 찾습니다. 가려졌던 벽이 드러나면 어떤 값을 가져와야 할까요? 밝기 세 가지를 계산하고 버퍼에서 확인할 곳을 짚어봅니다.",
+    "date": "2026-12-10",
+    "status": "scheduled",
+    "publishAt": "2026-12-10T11:57:00+09:00",
+    "source": "content/issues/note-2026-12-10-taa-history-reprojection.md",
+    "assetDirectory": "assets/issues/note-2026-12-10-taa-history-reprojection",
+    "coverImage": "history-blend.svg",
+    "format": "기술 해설",
+    "tags": [
+      "rendering",
+      "temporal-anti-aliasing",
+      "cpp",
+      "unity",
+      "technical-explainer"
+    ]
   }
 ]
