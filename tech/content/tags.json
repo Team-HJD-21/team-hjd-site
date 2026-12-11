@@ -917,5 +917,18 @@
       "Temporal Antialiasing",
       "시간적 앤티앨리어싱"
     ]
+  },
+  {
+    "id": "animation-marker-sync",
+    "group": "기법·원리",
+    "ko": "애니메이션 마커 동기화",
+    "en": "Animation Marker Synchronization",
+    "aliases": [
+      "동기화 마커",
+      "싱크 그룹",
+      "Sync Marker",
+      "Marker-based Syncing",
+      "Sync Group"
+    ]
   }
 ]
