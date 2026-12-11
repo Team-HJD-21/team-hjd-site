@@ -22,8 +22,8 @@
     <circle cx="164" cy="266" r="8" fill="#d9eea6" stroke="#080f17" stroke-width="2"/>
     <circle cx="196" cy="266" r="7" fill="#13202c" stroke="#a2afab" stroke-width="3"/>
     <path d="M164 276 V326 H270" stroke="#d9eea6" stroke-width="2" fill="none"/>
-    <path d="M196 276 V287 H322" stroke="#a2afab" stroke-width="1.5" fill="none"/>
-    <text x="332" y="292" fill="#a2afab" font-size="18">0.24 s (length)</text>
+    <path d="M196 257 V236 H322" stroke="#a2afab" stroke-width="1.5" fill="none"/>
+    <text x="332" y="242" fill="#a2afab" font-size="18">0.24 s (length)</text>
     <text x="280" y="332" fill="#d9eea6" font-size="20">0.16 s (marker)</text>
     <text x="40" y="364" fill="#a2afab" font-size="17">L = left foot plant · R = right foot plant</text>
   </g>
