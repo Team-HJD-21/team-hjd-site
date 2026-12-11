@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="400" viewBox="0 0 720 400">
+  <rect width="720" height="400" rx="12" fill="#080f17"/>
+  <rect x="20" y="20" width="680" height="360" rx="12" fill="#13202c"/>
+  <g font-family="sans-serif">
+    <text x="40" y="54" fill="#f3f0e8" font-size="24" font-weight="bold">Marker-based animation sync</text>
+    <text x="40" y="84" fill="#a2afab" font-size="18">Same time scale · 400 px / s</text>
+    <text x="40" y="124" fill="#f3f0e8" font-size="22">Walk</text>
+    <path d="M100 150 H580" stroke="#a2afab" stroke-width="5"/>
+    <path d="M100 150 H388" stroke="#d9eea6" stroke-width="8"/>
+    <g stroke="#f3f0e8" stroke-width="3"><path d="M100 139 V161"/><path d="M388 139 V161"/><path d="M580 139 V161"/></g>
+    <g fill="#f3f0e8" font-size="18" text-anchor="middle"><text x="100" y="181">L 0.00</text><text x="388" y="181">R 0.72</text><text x="580" y="181">L 1.20</text></g>
+    <circle cx="244" cy="150" r="8" fill="#d9eea6" stroke="#080f17" stroke-width="2"/>
+    <text x="244" y="132" fill="#d9eea6" font-size="20" text-anchor="middle">0.36 s</text>
+    <path d="M244 160 V198 L164 232 V250" fill="none" stroke="#d9eea6" stroke-width="2"/>
+    <path d="M157 242 L164 250 L171 242" stroke="#d9eea6" stroke-width="2" fill="none"/>
+    <text x="265" y="213" fill="#d9eea6" font-size="19">50% of L → R</text>
+    <text x="40" y="242" fill="#f3f0e8" font-size="22">Run</text>
+    <path d="M100 266 H420" stroke="#a2afab" stroke-width="5"/>
+    <path d="M100 266 H228" stroke="#d9eea6" stroke-width="8"/>
+    <g stroke="#f3f0e8" stroke-width="3"><path d="M100 255 V277"/><path d="M228 255 V277"/><path d="M420 255 V277"/></g>
+    <g fill="#f3f0e8" font-size="18" text-anchor="middle"><text x="100" y="303">L 0.00</text><text x="228" y="303">R 0.32</text><text x="420" y="303">L 0.80</text></g>
+    <circle cx="164" cy="266" r="8" fill="#d9eea6" stroke="#080f17" stroke-width="2"/>
+    <circle cx="196" cy="266" r="7" fill="#13202c" stroke="#a2afab" stroke-width="3"/>
+    <path d="M164 276 V326 H270" stroke="#d9eea6" stroke-width="2" fill="none"/>
+    <path d="M196 257 V236 H322" stroke="#a2afab" stroke-width="1.5" fill="none"/>
+    <text x="332" y="242" fill="#a2afab" font-size="18">0.24 s (length)</text>
+    <text x="280" y="332" fill="#d9eea6" font-size="20">0.16 s (marker)</text>
+    <text x="40" y="364" fill="#a2afab" font-size="17">L = left foot plant · R = right foot plant</text>
+  </g>
+</svg>

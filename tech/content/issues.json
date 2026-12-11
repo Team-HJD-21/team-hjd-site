@@ -878,5 +878,27 @@
       "technical-explainer"
     ],
     "publishedAt": "2026-12-10T02:57:00.079Z"
+  },
+  {
+    "id": "note-2026-12-11-animation-marker-sync",
+    "slug": "animation-marker-sync",
+    "title": "걷기에서 달리기로 바꾸는데 왜 두 발이 어색하게 엇갈릴까요?",
+    "description": "걷기와 달리기의 발 접촉 시점을 맞추는 마커 기반 동기화와 구간별 시간 변환을 알아봅니다.",
+    "question": "걷기에서 달리기로 바꾸는데 왜 두 발이 어색하게 엇갈릴까요?",
+    "summary": "클립 전체의 진행률이 같아도 발의 접촉 시점은 다를 수 있습니다. 발 접촉 마커 사이의 상대 위치를 맞추는 방법을 계산하고 Unreal Engine의 Sync Group과 연결합니다.",
+    "date": "2026-12-11",
+    "status": "scheduled",
+    "publishAt": "2026-12-11T11:57:00+09:00",
+    "source": "content/issues/note-2026-12-11-animation-marker-sync.md",
+    "assetDirectory": "assets/issues/note-2026-12-11-animation-marker-sync",
+    "coverImage": "marker-timeline.svg",
+    "format": "기술 해설",
+    "tags": [
+      "animation",
+      "animation-marker-sync",
+      "cpp",
+      "unreal-engine",
+      "technical-explainer"
+    ]
   }
 ]
