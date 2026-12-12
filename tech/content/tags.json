@@ -930,5 +930,18 @@
       "Marker-based Syncing",
       "Sync Group"
     ]
+  },
+  {
+    "id": "collision-filtering",
+    "group": "기법·원리",
+    "ko": "충돌 필터링",
+    "en": "Collision Filtering",
+    "aliases": [
+      "충돌 마스크",
+      "충돌 카테고리",
+      "collision mask",
+      "collision category",
+      "collision group"
+    ]
   }
 ]

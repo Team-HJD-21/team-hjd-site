@@ -901,5 +901,26 @@
       "technical-explainer"
     ],
     "publishedAt": "2026-12-11T02:57:00.056Z"
+  },
+  {
+    "id": "note-2026-12-12-collision-category-mask",
+    "slug": "collision-category-mask",
+    "title": "플레이어가 적과 충돌하도록 설정했는데 왜 그대로 통과할까요?",
+    "description": "Box2D의 카테고리와 마스크, 양방향 비트 검사 및 충돌 그룹을 작은 예제로 설명합니다.",
+    "question": "플레이어가 적과 충돌하도록 설정했는데 왜 그대로 통과할까요?",
+    "summary": "Box2D에서는 한쪽이 상대를 허용하더라도 반대쪽 마스크가 거부하면 충돌 후보가 제외됩니다. 두 교차 비트 연산과 그룹 예외, 센서 설정을 살펴봅니다.",
+    "date": "2026-12-12",
+    "status": "scheduled",
+    "publishAt": "2026-12-12T11:57:00+09:00",
+    "source": "content/issues/note-2026-12-12-collision-category-mask.md",
+    "assetDirectory": "assets/issues/note-2026-12-12-collision-category-mask",
+    "coverImage": "mask-handshake.svg",
+    "format": "기술 해설",
+    "tags": [
+      "physics",
+      "collision-filtering",
+      "cpp",
+      "technical-explainer"
+    ]
   }
 ]
