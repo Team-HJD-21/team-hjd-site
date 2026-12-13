@@ -901,5 +901,28 @@
       "technical-explainer"
     ],
     "publishedAt": "2026-12-11T02:57:00.056Z"
+  },
+  {
+    "id": "note-2026-12-13-job-dependency-graph",
+    "slug": "job-dependency-graph",
+    "title": "작업을 두 개 예약했는데 왜 워커 스레드는 번갈아 쉴까요?",
+    "description": "Unity Job System에서 읽기 전용 입력을 공유하는 두 작업의 의존성을 분리하고 결과가 필요한 시점에 결합하는 원리를 알아봅니다.",
+    "question": "작업을 두 개 예약했는데 왜 워커 스레드는 번갈아 쉴까요?",
+    "summary": "같은 입력을 읽는 두 작업은 서로의 결과를 쓰지 않는다면 독립적으로 예약할 수 있습니다. 12ms와 8ms의 가상 시간선을 비교하고 JobHandle.CombineDependencies와 Complete의 역할을 살펴봅니다.",
+    "date": "2026-12-13",
+    "status": "scheduled",
+    "publishAt": "2026-12-13T11:57:00+09:00",
+    "source": "content/issues/note-2026-12-13-job-dependency-graph.md",
+    "assetDirectory": "assets/issues/note-2026-12-13-job-dependency-graph",
+    "coverImage": "job-timeline.svg",
+    "format": "기술 해설",
+    "tags": [
+      "optimization",
+      "multithreading",
+      "job-dependency-graph",
+      "unity",
+      "csharp",
+      "technical-explainer"
+    ]
   }
 ]

@@ -930,5 +930,19 @@
       "Marker-based Syncing",
       "Sync Group"
     ]
+  },
+  {
+    "id": "job-dependency-graph",
+    "group": "기법·원리",
+    "ko": "작업 의존성 그래프",
+    "en": "Job Dependency Graph",
+    "aliases": [
+      "잡 의존성",
+      "작업 그래프",
+      "JobHandle",
+      "job dependencies",
+      "dependency graph",
+      "CombineDependencies"
+    ]
   }
 ]
