@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 274" width="780" height="548">
+<rect width="390" height="274" rx="10" fill="#080f17"/>
+<rect x="10" y="10" width="370" height="254" rx="8" fill="#13202c"/>
+<g font-family="sans-serif" fill="#f3f0e8" font-size="13">
+<text x="24" y="32" font-weight="bold">256-byte alignment · 64-byte matrix</text>
+<text x="24" y="56">Object 0 · offset 0</text><rect x="24" y="63" width="342" height="27" rx="3" fill="#33434e"/><rect x="24" y="63" width="85.5" height="27" rx="3" fill="#d9eea6"/><text x="66.75" y="81" fill="#080f17" text-anchor="middle">64 B</text><text x="237.75" y="81" text-anchor="middle" fill="#a2afab">192 B</text>
+<text x="24" y="114">Object 1 · offset 256</text><rect x="24" y="121" width="342" height="27" rx="3" fill="#33434e"/><rect x="24" y="121" width="85.5" height="27" rx="3" fill="#d9eea6"/><text x="66.75" y="139" fill="#080f17" text-anchor="middle">64 B</text><text x="237.75" y="139" text-anchor="middle" fill="#a2afab">192 B</text>
+<text x="24" y="172">Object 2 · offset 512</text><rect x="24" y="179" width="342" height="27" rx="3" fill="#33434e"/><rect x="24" y="179" width="85.5" height="27" rx="3" fill="#d9eea6"/><text x="66.75" y="197" fill="#080f17" text-anchor="middle">64 B</text><text x="237.75" y="197" text-anchor="middle" fill="#a2afab">192 B</text>
+<rect x="24" y="233" width="12" height="12" fill="#d9eea6"/><text x="42" y="244" font-size="11">Matrix data</text><rect x="151" y="233" width="12" height="12" fill="#33434e"/><text x="169" y="244" font-size="11" fill="#a2afab">Unused slot space</text>
+</g></svg>

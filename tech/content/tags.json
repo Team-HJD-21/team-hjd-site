@@ -944,5 +944,18 @@
       "dependency graph",
       "CombineDependencies"
     ]
+  },
+  {
+    "id": "dynamic-uniform-buffer",
+    "group": "기법·원리",
+    "ko": "동적 유니폼 버퍼",
+    "en": "Dynamic Uniform Buffer",
+    "aliases": [
+      "동적 오프셋",
+      "유니폼 버퍼 정렬",
+      "dynamic UBO",
+      "dynamic descriptor offset",
+      "uniform buffer alignment"
+    ]
   }
 ]
