@@ -934,7 +934,7 @@
     "question": "64바이트짜리 행렬을 왜 256바이트 간격으로 저장할까요?",
     "summary": "행렬의 크기와 디스크립터 오프셋의 정렬 단위는 다릅니다. 64바이트 행렬 세 개를 256바이트 간격으로 배치하고 동적 오프셋으로 선택하는 원리를 알아봅니다.",
     "date": "2026-12-14",
-    "status": "scheduled",
+    "status": "published",
     "publishAt": "2026-12-14T11:57:00+09:00",
     "source": "content/issues/note-2026-12-14-dynamic-uniform-buffer-offsets.md",
     "assetDirectory": "assets/issues/note-2026-12-14-dynamic-uniform-buffer-offsets",
@@ -947,6 +947,7 @@
       "vulkan",
       "cpp",
       "technical-explainer"
-    ]
+    ],
+    "publishedAt": "2026-12-14T02:57:00.057Z"
   }
 ]
