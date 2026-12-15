@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="292" viewBox="0 0 390 292" role="img" aria-label="20바이트 메시지와 배열 대여 기간">
+<rect width="390" height="292" rx="10" fill="#080f17"/>
+<rect x="8" y="8" width="374" height="118" rx="8" fill="#13202c"/>
+<g font-family="sans-serif" font-size="13" fill="#f3f0e8">
+<text x="20" y="30" font-weight="bold">빌린 배열: 32 B</text>
+<rect x="20" y="45" width="350" height="38" rx="4" fill="#354650"/>
+<rect x="20" y="45" width="218.75" height="38" rx="4" fill="#d9eea6"/>
+<text x="129.375" y="69" text-anchor="middle" fill="#080f17">유효 데이터 20 B</text>
+<text x="304.375" y="69" text-anchor="middle" fill="#f3f0e8">12 B</text>
+<text x="20" y="101" fill="#d9eea6">0</text><text x="238.75" y="101" text-anchor="middle" fill="#d9eea6">20</text><text x="370" y="101" text-anchor="end" fill="#a2afab">32</text>
+<text x="20" y="116" font-size="11" fill="#a2afab">오프셋 0~19만 전송 · 뒤쪽은 이번 메시지 아님</text>
+</g>
+<rect x="8" y="134" width="374" height="150" rx="8" fill="#13202c"/>
+<g font-family="sans-serif" font-size="13" fill="#f3f0e8">
+<text x="20" y="156" font-weight="bold">대여 기간: 소비가 끝난 뒤 반납</text>
+<rect x="20" y="170" width="78" height="30" rx="4" fill="#354650"/>
+<rect x="111" y="170" width="78" height="30" rx="4" fill="#354650"/>
+<rect x="202" y="170" width="78" height="30" rx="4" fill="#354650"/>
+<rect x="293" y="170" width="77" height="30" rx="4" fill="#d9eea6"/>
+<text x="59" y="189" text-anchor="middle">Rent</text><text x="150" y="189" text-anchor="middle">Encode</text><text x="241" y="189" text-anchor="middle">await 완료</text><text x="331.5" y="189" text-anchor="middle" fill="#080f17">Return</text>
+<path d="M99 185 H109 M105 181 L109 185 L105 189 M190 185 H200 M196 181 L200 185 L196 189 M281 185 H291 M287 181 L291 185 L287 189" stroke="#a2afab" fill="none" stroke-width="1.5"/>
+<path d="M20 214 V223 H293 V214" stroke="#d9eea6" stroke-width="1.5" fill="none"/>
+<text x="156.5" y="240" text-anchor="middle" fill="#d9eea6">A가 사용 가능한 기간</text>
+<text x="20" y="262" fill="#a2afab" font-size="12">반납 이후에는 다른 소비자가 다시 빌릴 수 있음</text>
+</g></svg>
