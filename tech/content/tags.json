@@ -957,5 +957,17 @@
       "dynamic descriptor offset",
       "uniform buffer alignment"
     ]
+  },
+  {
+    "id": "array-pooling",
+    "group": "기법·원리",
+    "ko": "배열 풀링",
+    "en": "Array Pooling",
+    "aliases": [
+      "배열 재사용",
+      "ArrayPool",
+      "buffer pooling",
+      "버퍼 풀링"
+    ]
   }
 ]
