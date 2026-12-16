@@ -973,5 +973,27 @@
       "technical-explainer"
     ],
     "publishedAt": "2026-12-15T02:57:00.071Z"
+  },
+  {
+    "id": "note-2026-12-16-local-avoidance-relative-velocity",
+    "slug": "local-avoidance-relative-velocity",
+    "title": "경로는 비어 있는데 왜 두 캐릭터가 서로 부딪힐까요?",
+    "description": "상대 속도로 두 캐릭터의 미래 간격을 예측하고 국소 회피와 경로 탐색의 역할을 나눕니다.",
+    "question": "경로는 비어 있는데 왜 두 캐릭터가 서로 부딪힐까요?",
+    "summary": "유효한 경로도 동시에 같은 공간을 차지하는 캐릭터까지 해결하지는 못합니다. 두 원의 상대 속도로 미래 최소 간격을 계산하고 Godot의 회피 속도로 연결합니다.",
+    "date": "2026-12-16",
+    "status": "scheduled",
+    "publishAt": "2026-12-16T11:57:00+09:00",
+    "source": "content/issues/note-2026-12-16-local-avoidance-relative-velocity.md",
+    "assetDirectory": "assets/issues/note-2026-12-16-local-avoidance-relative-velocity",
+    "coverImage": "relative-approach.svg",
+    "format": "기술 해설",
+    "tags": [
+      "game-ai",
+      "local-avoidance",
+      "godot",
+      "cpp",
+      "technical-explainer"
+    ]
   }
 ]
