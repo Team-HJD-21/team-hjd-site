@@ -34,6 +34,7 @@ export function issueCard(issue, tags) {
 }
 
 export function page({ title, description, path = '/', active, content, math = false, data = null, footer = '', assetVersion = '1' }) {
+  const hasGraph = active === 'index';
   const canonical = `${SITE_URL}${path}`;
   const pageTitle = title === SITE_NAME ? SITE_NAME : `${title} · ${SITE_NAME}`;
   return `<!doctype html>
@@ -72,20 +73,19 @@ export function page({ title, description, path = '/', active, content, math = f
   <link rel="stylesheet" href="/assets/teamhjd.css?v=${assetVersion}">
   <link rel="stylesheet" href="/assets/styles.css?v=${assetVersion}">
   ${active === 'tags' ? `<link rel="stylesheet" href="/assets/search-rails.css?v=${assetVersion}">` : ''}
-  ${active === 'concepts' ? `<link rel="stylesheet" href="/assets/concept-graph.css?v=${assetVersion}">` : ''}
+  ${hasGraph ? `<link rel="stylesheet" href="/assets/concept-graph.css?v=${assetVersion}">` : ''}
   ${math ? '<link rel="stylesheet" href="/assets/vendor/katex/katex.min.css">' : ''}
   <script src="/assets/app.js?v=${assetVersion}" defer></script>
   ${active === 'tags' ? `<script type="module" src="/assets/search-ui.js?v=${assetVersion}"></script>` : ''}
-  ${active === 'concepts' ? `<script type="module" src="/assets/concept-graph.js?v=${assetVersion}"></script>` : ''}
+  ${hasGraph ? `<script type="module" src="/assets/concept-graph.js?v=${assetVersion}"></script>` : ''}
 </head>
 <body id="page-top">
   <a class="skip-link" href="#main-content">본문으로 건너뛰기</a>
   <header class="site-header">
-    <a class="brand" href="/" aria-label="겜붕이의 노트 by TeamHJD, 글 목록"><img class="brand-wordmark" src="/assets/brand/gambungi-wordmark.svg" width="720" height="180" alt="겜붕이의 노트 by TeamHJD"></a>
+    <a class="brand" href="/" aria-label="겜붕이의 노트 by TeamHJD, 홈"><img class="brand-wordmark" src="/assets/brand/gambungi-wordmark.svg" width="720" height="180" alt="겜붕이의 노트 by TeamHJD"></a>
     <nav class="site-nav" aria-label="주 메뉴">
-      <a href="/"${active === 'index' ? ' aria-current="page"' : ''}>글 목록</a>
+      <a href="/"${active === 'index' ? ' aria-current="page"' : ''}>홈</a>
       <a href="/tags/"${active === 'tags' ? ' aria-current="page"' : ''}>글 탐색</a>
-      <a href="/concepts/"${active === 'concepts' ? ' aria-current="page"' : ''}>개념 그래프</a>
       <a class="nav-subscribe" href="/subscribe/"${active === 'subscribe' ? ' aria-current="page"' : ''}>구독하기</a>
       <button class="theme-toggle" type="button" aria-label="화면 색상 바꾸기" title="화면 색상 바꾸기" data-theme-toggle>
         <svg class="theme-icon" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor" stroke="none"/></svg>
@@ -99,29 +99,57 @@ export function page({ title, description, path = '/', active, content, math = f
     <div class="image-dialog-viewport"><img alt="" data-image-full></div>
     <p class="image-dialog-caption" data-image-caption></p>
   </dialog>
-  ${data ? `<script type="application/json" id="${active === 'concepts' ? 'concept-index' : 'content-index'}">${safeJson(data)}</script>` : ''}
+  ${data ? `<script type="application/json" id="${hasGraph ? 'concept-index' : 'content-index'}">${safeJson(data)}</script>` : ''}
 </body>
 </html>
 `;
 }
 
-export function indexContent(issues, tags, covers = new Map()) {
-  const [latest, ...older] = issues;
-  const topics = ['rendering', 'optimization', 'game-ai', 'networking', 'physics', 'engine-internals']
-    .filter(id => issues.some(issue => issue.tags.includes(id)));
-  const cover = latest && covers.get(latest.id);
-  return `<div class="archive-shell notes-home">
-    <header class="archive-heading home-intro"><h1>매일 하나씩 알아가는<br><em>호기심 가득한 게임 개발.</em></h1><p>하루 10분의 호기심이 쌓여, 게임 개발을 바라보는 깊이가 달라집니다.</p></header>
-    ${latest ? `<section class="featured-note${cover ? ' has-cover' : ''}" aria-labelledby="latest-note-title">
-      <div class="featured-note-copy"><div class="meta"><span class="latest-label">최신 노트</span><time datetime="${escapeHtml(latest.date)}">${formatDate(latest.date)}</time></div>
-        <h2 id="latest-note-title"><a href="${issuePath(latest)}">${escapeHtml(latest.title)}</a></h2>
-        <p>${escapeHtml(latest.description)}</p><a class="notes-primary-link" href="${issuePath(latest)}">최신 노트 읽기 <span aria-hidden="true">→</span></a>
+function conceptViewport() {
+  return `<div class="home-graph" hidden>
+    <div class="graph-toolbar">
+      <nav class="concept-path" aria-label="현재 개념 경로"></nav>
+      <div class="concept-controls" role="group" aria-label="그래프 크기">
+        <button type="button" data-zoom="out" aria-label="축소">−</button>
+        <button type="button" data-zoom="in" aria-label="확대">+</button>
+        <button type="button" data-zoom="fit">맞춤</button>
       </div>
-      ${cover ? `<img class="featured-note-image" src="${escapeHtml(cover)}" alt="" fetchpriority="high" decoding="async">` : ''}
-    </section>` : ''}
-    ${topics.length ? `<section class="home-topics" aria-labelledby="home-topics-title"><div class="home-section-heading"><h2 id="home-topics-title">주제로 둘러보기</h2><a href="/tags/">전체 글 탐색 →</a></div><div class="tags">${tagLinks(topics, tags)}</div></section>` : ''}
-    <section class="home-newsletter" aria-labelledby="home-newsletter-title"><div><h2 id="home-newsletter-title">새 노트를 이메일로 받아보세요</h2><p>매일 낮 12시를 목표로 새로운 글을 보내드립니다.</p></div><a href="/subscribe/">구독하기 →</a></section>
-    ${older.length ? `<section class="home-archive" aria-labelledby="home-archive-title"><div class="home-section-heading"><h2 id="home-archive-title">최근 노트</h2><a href="/tags/">전체 ${issues.length}편 보기 →</a></div><div class="issue-list">${older.slice(0, 6).map(issue => issueCard(issue, tags)).join('')}</div>${older.length > 6 ? `<details class="older-notes"><summary>이전 노트 ${older.length - 6}편 더 보기</summary><div class="issue-list">${older.slice(6).map(issue => issueCard(issue, tags)).join('')}</div></details>` : ''}</section>` : ''}
+      <button type="button" class="graph-expand" aria-label="개념 그래프 크게 보기" title="개념 그래프 크게 보기" aria-expanded="false" aria-controls="concept-graph">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>
+          <path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/>
+        </svg>
+      </button>
+    </div>
+    <div class="concept-viewport" id="concept-graph" role="group" aria-label="개념 그래프">
+      <div class="concept-plane"><svg class="concept-lines" aria-hidden="true"></svg><div class="concept-nodes"></div></div>
+    </div>
+  </div>`;
+}
+
+export function indexContent({ issues }, releases, tags) {
+  const fields = new Map(tags.filter(tag => tag.group === '분야').map(tag => [tag.id, tag.ko]));
+  const topics = new Map(releases.map(issue => [issue.id, fields.get(issue.tags.find(id => fields.has(id)))]));
+  return `<div class="notes-home" data-concept-page>
+    <div class="home-map">
+      <header class="archive-heading home-intro">
+        <h1>매일 하나씩 알아가는<br><em>호기심 가득한 게임 개발.</em></h1>
+        <p>매일 낮 12시, 10분이면 읽는 노트가 도착합니다.</p>
+      </header>
+      ${conceptViewport()}
+    </div>
+    <section class="home-reading" aria-labelledby="home-list-title">
+      <header class="home-list-heading">
+        <h2 id="home-list-title" data-concept-heading aria-live="polite">최근 노트</h2>
+        <a href="/tags/" data-concept-count>전체 ${issues.length}편 보기 →</a>
+      </header>
+      <div data-concept-reading>${issues.map(issue => `<article data-note-id="${escapeHtml(issue.id)}">
+        <div class="home-meta"><time datetime="${escapeHtml(issue.date)}">${formatDate(issue.date)}</time>${topics.get(issue.id) ? `<span>${escapeHtml(topics.get(issue.id))}</span>` : ''}</div>
+        <h3><a href="${issuePath(issue)}">${escapeHtml(issue.title)}</a></h3>
+        <p>${escapeHtml(issue.description)}</p>
+      </article>`).join('')}</div>
+      <button type="button" data-concept-more hidden>노트 더 보기</button>
+    </section>
   </div>`;
 }
 
@@ -173,26 +201,6 @@ export function searchContent(issues, tags) {
         <button class="search-more" type="button" data-search-more hidden>글 더 보기</button>
       </section>
     </div>
-  </div>`;
-}
-
-export function conceptContent({ issues }) {
-  return `<div class="archive-shell concept-shell" data-concept-page>
-    <header class="archive-heading"><h1>개념 그래프</h1></header>
-    <div class="concept-viewport" role="group" aria-label="개념 그래프" hidden>
-      <div class="concept-plane"><svg class="concept-lines" aria-hidden="true"></svg><div class="concept-nodes"></div></div>
-      <div class="concept-controls" role="group" aria-label="그래프 크기">
-        <button type="button" data-zoom="out" aria-label="축소">−</button>
-        <button type="button" data-zoom="in" aria-label="확대">+</button>
-        <button type="button" data-zoom="fit">맞춤</button>
-      </div>
-    </div>
-    <section class="concept-list" aria-labelledby="concept-list-title">
-      <nav class="concept-path" aria-label="현재 개념 경로"></nav>
-      <div class="concept-list-heading"><h2 id="concept-list-title" data-concept-heading>관련 노트</h2><p data-concept-count role="status">${issues.length}편</p></div>
-      <div data-concept-reading>${issues.map(issue => `<article><time datetime="${escapeHtml(issue.date)}">${formatDate(issue.date)}</time><h3><a href="${issuePath(issue)}">${escapeHtml(issue.title)}</a></h3><p>${escapeHtml(issue.description)}</p></article>`).join('')}</div>
-      <button class="concept-more" type="button" data-concept-more hidden>글 더 보기</button>
-    </section>
   </div>`;
 }
 

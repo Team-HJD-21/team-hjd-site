@@ -4,7 +4,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deflateRawSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
-import { SITE_URL, SITE_NAME, issuePath, escapeHtml, page as renderPage, indexContent, searchContent, conceptContent, articleContent, subscribeContent } from '../src/templates.mjs';
+import { SITE_URL, SITE_NAME, issuePath, escapeHtml, page as renderPage, indexContent, searchContent, articleContent, subscribeContent } from '../src/templates.mjs';
 import { buildSearchIndex } from '../src/search-index.js';
 import { buildConceptIndex } from './concept-index.mjs';
 import { loadContent } from './content.mjs';
@@ -81,10 +81,6 @@ function zip(entries) {
 
 async function buildSite(dist, issues) {
   const contentVersions=new Map(await Promise.all(issues.map(async issue=>[issue.id,await publicationVersion(project,issue,documents.get(issue.id))])));
-  const covers = new Map(await Promise.all(issues.filter(issue => issue.coverImage).map(async issue => {
-    const version = (await articleAssetVersions(project, issue, [issue.coverImage])).get(issue.coverImage);
-    return [issue.id, `/${issue.assetDirectory}/${issue.coverImage}?v=${version}`];
-  })));
   const company = await loadCompanyBrand(project);
   const frontendSources = ['app.js', 'styles.css', 'search-index.js', 'search-ui.js', 'search-rails.css', 'concept-graph.js', 'concept-graph.css'];
   const assetHash = createHash('sha256').update(company.stylesheet);
@@ -113,10 +109,19 @@ async function buildSite(dist, issues) {
     await writeFile(target, html);
   }
 
-  await writePage('index.html', page({ title: SITE_NAME, description: '매일 12시에 읽는 노트들. 하루 10분의 호기심으로 게임 개발의 원리를 알아갑니다.', active: 'index', content: indexContent(issues, tags, covers) }));
-  await writePage('tags/index.html', page({ title: '글 탐색', description: '검색어와 분야·엔진·언어 태그를 조합해 게임 개발 노트를 찾아보세요.', path: '/tags/', active: 'tags', content: searchContent(issues, tags), data: buildSearchIndex(issues, tags, documents) }));
   const conceptIndex = buildConceptIndex(issues, tags);
-  await writePage('concepts/index.html', page({ title: '개념 그래프', description: '개념 사이를 따라가며 겜붕이의 노트에서 다룬 게임 개발 글을 찾아보세요.', path: '/concepts/', active: 'concepts', content: conceptContent(conceptIndex), data: conceptIndex }));
+  await writePage('index.html', page({ title: SITE_NAME, description: '매일 12시에 읽는 노트들. 하루 10분의 호기심으로 게임 개발의 원리를 알아갑니다.', active: 'index', content: indexContent(conceptIndex, issues, tags), data: conceptIndex }));
+  await writePage('tags/index.html', page({ title: '글 탐색', description: '검색어와 분야·엔진·언어 태그를 조합해 게임 개발 노트를 찾아보세요.', path: '/tags/', active: 'tags', content: searchContent(issues, tags), data: buildSearchIndex(issues, tags, documents) }));
+  // Keep links in old newsletters and bookmarks usable on any static host.
+  await writePage('concepts/index.html', `<!doctype html>
+<html lang="ko"><head>
+  <meta charset="utf-8">
+  <title>겜붕이의 노트 홈으로 이동</title>
+  <link rel="canonical" href="${SITE_URL}/">
+  <meta name="robots" content="noindex">
+  <script>location.replace('/' + location.search + location.hash)</script>
+  <noscript><meta http-equiv="refresh" content="0;url=/"></noscript>
+</head><body><a href="/">겜붕이의 노트 홈으로 이동</a></body></html>`);
   await writePage('subscribe/index.html', page({title:'구독하기',description:'겜붕이의 노트를 이메일로 받아보세요.',path:'/subscribe/',active:'subscribe',content:subscribeContent()}));
   for (const [name, detail] of Object.entries(subscriptionPages)) await writePage(`subscription/${name}/index.html`, page({title:detail.title,description:detail.title,path:`/subscription/${name}/`,content:detail.content}));
   await writePage('terms/index.html',page({title:notesTerms.title,description:'겜붕이의 노트의 글 읽기, 이메일 구독과 글 반응 이용안내입니다.',path:'/terms/',content:notesTerms.content}));
@@ -139,7 +144,7 @@ async function buildSite(dist, issues) {
 
   await writePage('404.html', page({ title: '글을 찾을 수 없습니다', description: '요청한 페이지를 찾을 수 없습니다.', path: '/404.html', content: '<div class="archive-shell not-found"><header class="archive-heading"><h1>글을 찾을 수 없습니다</h1><p>주소를 확인하거나 글 목록에서 찾아보세요.</p></header><a href="/">글 목록으로 돌아가기 →</a></div>' }));
   await writeFile(join(dist, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${SITE_URL}/sitemap.xml\n`);
-  await writeFile(join(dist, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/', '/tags/', '/concepts/', '/subscribe/', '/terms/', ...issues.map(issuePath)].map((path) => `<url><loc>${SITE_URL}${path}</loc></url>`).join('')}</urlset>`);
+  await writeFile(join(dist, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/', '/tags/', '/subscribe/', '/terms/', ...issues.map(issuePath)].map((path) => `<url><loc>${SITE_URL}${path}</loc></url>`).join('')}</urlset>`);
   await writeFile(join(dist, '_redirects'), issues.map(issue=>`/articles/${issue.slug}/ ${issuePath(issue)} 301`).join('\n')+'\n');
   const published = issues.filter((issue) => issue.status === 'published');
   await writeFile(join(dist, 'publication.json'), JSON.stringify({ version: 1, issues: published.map((issue) => ({ id: issue.id, date: issue.date, title: issue.title, summary: issue.summary, url: `${SITE_URL}${issuePath(issue)}`,contentVersion:contentVersions.get(issue.id) })) }, null, 2));
