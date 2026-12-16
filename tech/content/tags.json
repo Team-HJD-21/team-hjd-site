@@ -969,5 +969,17 @@
       "buffer pooling",
       "버퍼 풀링"
     ]
+  },
+  {
+    "id": "local-avoidance",
+    "group": "기법·원리",
+    "ko": "국소 회피",
+    "en": "Local Avoidance",
+    "aliases": [
+      "상호 충돌 회피",
+      "RVO",
+      "ORCA",
+      "reciprocal collision avoidance"
+    ]
   }
 ]
