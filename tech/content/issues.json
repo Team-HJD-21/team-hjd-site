@@ -982,7 +982,7 @@
     "question": "경로는 비어 있는데 왜 두 캐릭터가 서로 부딪힐까요?",
     "summary": "유효한 경로도 동시에 같은 공간을 차지하는 캐릭터까지 해결하지는 못합니다. 두 원의 상대 속도로 미래 최소 간격을 계산하고 Godot의 회피 속도로 연결합니다.",
     "date": "2026-12-16",
-    "status": "scheduled",
+    "status": "published",
     "publishAt": "2026-12-16T11:57:00+09:00",
     "source": "content/issues/note-2026-12-16-local-avoidance-relative-velocity.md",
     "assetDirectory": "assets/issues/note-2026-12-16-local-avoidance-relative-velocity",
@@ -994,6 +994,7 @@
       "godot",
       "cpp",
       "technical-explainer"
-    ]
+    ],
+    "publishedAt": "2026-12-16T02:57:00.057Z"
   }
 ]
