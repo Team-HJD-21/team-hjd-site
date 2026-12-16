@@ -2,7 +2,7 @@
 
 매일 하나씩 알아가는 호기심 가득한 게임 개발. TeamHJD의 정식 기술 뉴스레터입니다.
 
-운영 주소는 https://tech.teamhjd.com/ 입니다. 글 목록 /, 글 탐색 /tags/, 개념 그래프 /concepts/, 구독 /subscribe/를 제공합니다. 글 주소는 /YYYY-MM-DD/제목-slug/이며 이전 /articles/제목-slug/은 301 이동합니다.
+운영 주소는 https://tech.teamhjd.com/ 입니다. 홈 `/`에서 개념 그래프와 최근 글을 함께 볼 수 있습니다. 기존 `/concepts/` 링크는 선택한 개념을 유지한 채 홈으로 이동합니다. 글 탐색은 `/tags/`, 구독은 `/subscribe/`에서 할 수 있습니다. 글 주소는 /YYYY-MM-DD/제목-slug/이며 이전 /articles/제목-slug/은 301 이동합니다.
 
 ## 작성과 빌드
 

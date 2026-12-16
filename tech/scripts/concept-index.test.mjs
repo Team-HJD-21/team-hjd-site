@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { indexContent, page } from '../src/templates.mjs';
 import { buildConceptIndex } from './concept-index.mjs';
 
 const data = file => JSON.parse(readFileSync(new URL(`../content/${file}.json`, import.meta.url), 'utf8'));
@@ -100,4 +101,28 @@ test('unseen concepts use field evidence and do not get forced into an ambiguous
   assert.deepEqual(nodes.get('concept:cpp').issueIds, ['engine-tag-only']);
   assert.deepEqual(nodes.get('meta:other-topics').issueIds, ['no-topic']);
   assert.deepEqual(nodes.get('all').issueIds, issues.slice(0, 6).map(issue => issue.id));
+});
+
+test('home uses the published graph and exposes the same articles in order without JS', () => {
+  const tags = [tag('rendering', '렌더링', '분야')];
+  const releases = [
+    issue('older', '2026-12-01', ['rendering']),
+    issue('queued', '2026-12-03', ['rendering'], 'scheduled'),
+    issue('newer', '2026-12-02', ['rendering']),
+  ];
+  const index = buildConceptIndex(releases, tags);
+  const html = page({ active: 'index', title: '홈', data: index, content: indexContent(index, releases, tags) });
+  assert.match(html, /id="concept-index"/);
+  assert.match(html, /concept-graph[.]js/);
+  assert.match(html, /전체 2편 보기/);
+  assert.equal(html.match(/id="concept-graph"/g)?.length, 1);
+  assert.match(html, /aria-controls="concept-graph"/);
+  for (const active of ['index', 'tags', 'article', 'subscribe']) {
+    const shell = page({ active, title: '메뉴', content: '' });
+    const nav = shell.match(/<nav class="site-nav"[^>]*>([^]*?)<[/]nav>/)[1];
+    assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(match => match[1]), ['/', '/tags/', '/subscribe/']);
+  }
+  assert.deepEqual([...html.matchAll(/data-note-id="([^"]+)"/g)].map(match => match[1]), ['newer', 'older']);
+  assert.match(html, /href="[/]2026-12-02[/]newer[/]"/);
+  assert.doesNotMatch(html, /queued|private source example/);
 });
