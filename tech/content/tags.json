@@ -981,5 +981,18 @@
       "ORCA",
       "reciprocal collision avoidance"
     ]
+  },
+  {
+    "id": "exponential-damping",
+    "group": "기법·원리",
+    "ko": "지수 감쇠",
+    "en": "Exponential Damping",
+    "aliases": [
+      "반감기 보간",
+      "프레임 독립 보간",
+      "frame-rate independent damping",
+      "lerp smoothing",
+      "half-life"
+    ]
   }
 ]
