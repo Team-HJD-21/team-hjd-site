@@ -1005,7 +1005,7 @@
     "question": "같은 Lerp인데 왜 120 FPS에서는 카메라가 더 빠르게 따라올까요?",
     "summary": "고정 가중치는 프레임마다 남은 거리를 줄이므로 초당 갱신 횟수가 달라지면 추적 속도도 달라집니다. 반감기로 지수 가중치를 계산하면 고정 목표에서는 같은 시간에 같은 오차를 남깁니다.",
     "date": "2026-12-17",
-    "status": "scheduled",
+    "status": "published",
     "publishAt": "2026-12-17T11:57:00+09:00",
     "source": "content/issues/note-2026-12-17-exponential-damping.md",
     "assetDirectory": "assets/issues/note-2026-12-17-exponential-damping",
@@ -1017,6 +1017,7 @@
       "unity",
       "csharp",
       "technical-explainer"
-    ]
+    ],
+    "publishedAt": "2026-12-17T02:57:00.045Z"
   }
 ]
