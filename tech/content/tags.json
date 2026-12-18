@@ -994,5 +994,18 @@
       "lerp smoothing",
       "half-life"
     ]
+  },
+  {
+    "id": "gpu-timestamp-queries",
+    "group": "기법·원리",
+    "ko": "GPU 타임스탬프 쿼리",
+    "en": "GPU Timestamp Queries",
+    "aliases": [
+      "GPU 시간 측정",
+      "타임스탬프 질의",
+      "GPU timestamp",
+      "timestamp query",
+      "GPU timing"
+    ]
   }
 ]
