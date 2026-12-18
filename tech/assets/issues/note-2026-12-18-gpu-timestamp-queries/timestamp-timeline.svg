@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="480" viewBox="0 0 780 480" role="img" aria-labelledby="title desc">
+<title id="title">CPU recording versus GPU timestamp interval</title><desc id="desc">CPU records from 0 to 0.2 milliseconds; GPU end-of-pipe timestamps occur at 2 and 6 milliseconds, a 4 millisecond interval.</desc>
+<rect width="780" height="480" rx="18" fill="#080f17"/>
+<rect x="20" y="20" width="740" height="440" rx="12" fill="#13202c"/>
+<g font-family="sans-serif" fill="#f3f0e8">
+<text x="42" y="60" font-size="25" font-weight="bold">CPU recording vs. GPU completion</text>
+<text x="42" y="88" font-size="18" fill="#a2afab">Illustrative aligned time axis · not a GPU capture</text>
+<line x1="150" x2="150" y1="126" y2="312" stroke="#40515b" stroke-dasharray="4 6"/><text x="150" y="336" font-size="19" text-anchor="middle" fill="#a2afab">0</text><line x1="240" x2="240" y1="126" y2="312" stroke="#40515b" stroke-dasharray="4 6"/><text x="240" y="336" font-size="19" text-anchor="middle" fill="#a2afab">1</text><line x1="330" x2="330" y1="126" y2="312" stroke="#40515b" stroke-dasharray="4 6"/><text x="330" y="336" font-size="19" text-anchor="middle" fill="#a2afab">2</text><line x1="420" x2="420" y1="126" y2="312" stroke="#40515b" stroke-dasharray="4 6"/><text x="420" y="336" font-size="19" text-anchor="middle" fill="#a2afab">3</text><line x1="510" x2="510" y1="126" y2="312" stroke="#40515b" stroke-dasharray="4 6"/><text x="510" y="336" font-size="19" text-anchor="middle" fill="#a2afab">4</text><line x1="600" x2="600" y1="126" y2="312" stroke="#40515b" stroke-dasharray="4 6"/><text x="600" y="336" font-size="19" text-anchor="middle" fill="#a2afab">5</text><line x1="690" x2="690" y1="126" y2="312" stroke="#40515b" stroke-dasharray="4 6"/><text x="690" y="336" font-size="19" text-anchor="middle" fill="#a2afab">6</text>
+<text x="42" y="156" font-size="21">CPU</text><text x="42" y="252" font-size="21">GPU</text>
+<rect x="150" y="130" width="18" height="42" rx="3" fill="#d9eea6"/>
+<path d="M168 148 H202" stroke="#d9eea6" stroke-width="2"/><text x="210" y="155" font-size="21" fill="#d9eea6">0.2 ms recording</text>
+<path d="M168 174 V190 H330 V218" fill="none" stroke="#a2afab" stroke-width="2" stroke-dasharray="5 5"/><text x="182" y="211" font-size="17" fill="#a2afab">submit / queued</text>
+<rect x="150" y="230" width="180" height="46" rx="4" fill="#334650"/><text x="240" y="259" text-anchor="middle" font-size="19">Prior work</text>
+<rect x="330" y="230" width="360" height="46" rx="4" fill="#d9eea6"/><text x="510" y="259" text-anchor="middle" font-size="21" font-weight="bold" fill="#080f17">4 ms EOP interval</text>
+<path d="M330 218 V288 M690 218 V288" stroke="#f3f0e8" stroke-width="3"/>
+<text x="330" y="307" font-size="17" text-anchor="middle">T0</text><text x="690" y="307" font-size="17" text-anchor="middle">T1</text><text x="720" y="336" font-size="18" fill="#a2afab">ms</text>
+<path d="M42 356 H738" stroke="#40515b"/>
+<text x="42" y="389" font-size="21">T0 = 8,000,000 ticks</text><text x="410" y="389" font-size="21">T1 = 8,040,000 ticks</text>
+<text x="42" y="429" font-size="22" fill="#d9eea6">40,000 / 10,000,000 × 1000 = 4 ms</text>
+</g></svg>

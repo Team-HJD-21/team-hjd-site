@@ -1019,5 +1019,29 @@
       "technical-explainer"
     ],
     "publishedAt": "2026-12-17T02:57:00.045Z"
+  },
+  {
+    "id": "note-2026-12-18-gpu-timestamp-queries",
+    "slug": "gpu-timestamp-queries",
+    "title": "CPU에서는 0.2ms인데 왜 GPU에서는 4ms가 걸릴까요?",
+    "description": "Direct3D 12 타임스탬프 쿼리로 CPU 명령 기록 시간과 GPU 완료 구간을 구분하고 틱을 밀리초로 변환합니다.",
+    "question": "CPU에서는 0.2ms인데 왜 GPU에서는 4ms가 걸릴까요?",
+    "summary": "CPU가 명령을 기록하는 시간과 GPU가 작업을 끝내는 시간은 다릅니다. 같은 큐의 완료 타임스탬프 두 개로 구간을 측정하고, 펜스가 완료된 뒤 결과를 읽는 방법을 알아봅니다.",
+    "date": "2026-12-18",
+    "status": "scheduled",
+    "publishAt": "2026-12-18T11:57:00+09:00",
+    "source": "content/issues/note-2026-12-18-gpu-timestamp-queries.md",
+    "assetDirectory": "assets/issues/note-2026-12-18-gpu-timestamp-queries",
+    "coverImage": "timestamp-timeline.svg",
+    "format": "기술 해설",
+    "tags": [
+      "rendering",
+      "optimization",
+      "profiling",
+      "gpu-timestamp-queries",
+      "direct3d-12",
+      "cpp",
+      "technical-explainer"
+    ]
   }
 ]
