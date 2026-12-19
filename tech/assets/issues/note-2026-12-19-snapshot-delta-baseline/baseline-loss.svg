@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="350" viewBox="0 0 390 350" role="img" aria-label="확인된 기준을 사용한 델타 복원">
+<rect width="390" height="350" rx="12" fill="#080f17"/>
+<g font-family="sans-serif" font-size="13" fill="#f3f0e8">
+<rect x="10" y="10" width="370" height="156" rx="8" fill="#13202c"/>
+<text x="22" y="34" font-size="15" font-weight="bold">직전 송신 기준: 복원 실패</text>
+<rect x="22" y="49" width="100" height="52" rx="5" fill="#263541"/>
+<rect x="145" y="49" width="100" height="52" rx="5" fill="#263541" stroke="#a2afab" stroke-dasharray="4 3"/>
+<rect x="268" y="49" width="100" height="52" rx="5" fill="#263541"/>
+<g text-anchor="middle"><text x="72" y="70">100: x=10</text><text x="72" y="88" fill="#d9eea6">ACK 완료</text><text x="195" y="70">101: x=11</text><text x="195" y="88" fill="#a2afab">유실</text><text x="318" y="70">102: x=12</text><text x="318" y="88" fill="#a2afab">기준 101</text></g>
+<path d="M318 105 V119 H195 V104 M190 110 L195 104 L200 110" fill="none" stroke="#a2afab" stroke-width="2"/>
+<text x="195" y="146" text-anchor="middle" fill="#a2afab">101이 없으므로 복원 불가</text>
+<rect x="10" y="176" width="370" height="164" rx="8" fill="#13202c"/>
+<text x="22" y="200" font-size="15" font-weight="bold">수신 확인 기준: 복원 성공</text>
+<rect x="22" y="215" width="100" height="52" rx="5" fill="#d9eea6"/>
+<rect x="145" y="215" width="100" height="52" rx="5" fill="#263541" stroke="#a2afab" stroke-dasharray="4 3"/>
+<rect x="268" y="215" width="100" height="52" rx="5" fill="#d9eea6"/>
+<g text-anchor="middle"><text x="72" y="236" fill="#080f17">100: x=10</text><text x="72" y="254" fill="#080f17">ACK 완료</text><text x="195" y="236">101: x=11</text><text x="195" y="254" fill="#a2afab">유실</text><text x="318" y="236" fill="#080f17">102: x=12</text><text x="318" y="254" fill="#080f17">기준 100</text></g>
+<path d="M318 271 V286 H72 V270 M67 276 L72 270 L77 276" fill="none" stroke="#d9eea6" stroke-width="2"/>
+<text x="195" y="309" text-anchor="middle" fill="#d9eea6">100을 복사하고 x=12 적용</text><text x="195" y="326" text-anchor="middle" fill="#a2afab" font-size="12">나머지 필드는 기준 상태에서 복원</text>
+</g></svg>

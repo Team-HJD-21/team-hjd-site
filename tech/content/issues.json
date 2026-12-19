@@ -1044,5 +1044,27 @@
       "technical-explainer"
     ],
     "publishedAt": "2026-12-18T02:57:00.063Z"
+  },
+  {
+    "id": "note-2026-12-19-snapshot-delta-baseline",
+    "slug": "snapshot-delta-baseline",
+    "title": "패킷 하나를 잃었는데 왜 다음 위치도 복원하지 못할까요?",
+    "description": "스냅샷 델타 압축에서 수신 확인된 기준을 선택하는 이유와 유실 시 복원 조건을 살펴봅니다.",
+    "question": "패킷 하나를 잃었는데 왜 다음 위치도 복원하지 못할까요?",
+    "summary": "델타는 지정한 기준 스냅샷이 없으면 복원할 수 없습니다. 수신 확인된 기준과 변경 마스크를 사용하면 중간 스냅샷이 유실돼도 다음 상태를 복원할 수 있습니다.",
+    "date": "2026-12-19",
+    "status": "scheduled",
+    "publishAt": "2026-12-19T11:57:00+09:00",
+    "source": "content/issues/note-2026-12-19-snapshot-delta-baseline.md",
+    "assetDirectory": "assets/issues/note-2026-12-19-snapshot-delta-baseline",
+    "coverImage": "baseline-loss.svg",
+    "format": "기술 해설",
+    "tags": [
+      "game-networking",
+      "snapshot-delta-compression",
+      "cpp",
+      "unity",
+      "technical-explainer"
+    ]
   }
 ]

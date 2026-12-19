@@ -1007,5 +1007,17 @@
       "timestamp query",
       "GPU timing"
     ]
+  },
+  {
+    "id": "snapshot-delta-compression",
+    "group": "기법·원리",
+    "ko": "스냅샷 델타 압축",
+    "en": "Snapshot Delta Compression",
+    "aliases": [
+      "델타 압축",
+      "기준 스냅샷",
+      "Delta Compression",
+      "Acknowledged Baseline"
+    ]
   }
 ]
