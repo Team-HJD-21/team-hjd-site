@@ -1067,5 +1067,30 @@
       "technical-explainer"
     ],
     "publishedAt": "2026-12-19T02:57:00.052Z"
+  },
+  {
+    "id": "note-2026-12-20-inverse-bind-matrices",
+    "slug": "inverse-bind-matrices",
+    "title": "뼈를 90도 돌렸는데 왜 팔이 관절에서 멀어질까요?",
+    "description": "팔꿈치를 90도 회전하는 작은 예제로 역바인드 행렬과 선형 혼합 스키닝의 좌표계, Unity의 행렬 팔레트를 알아봅니다.",
+    "question": "뼈의 현재 행렬만 정점에 곱하면 왜 관절을 중심으로 회전하지 않을까요?",
+    "summary": "메시의 정점을 기준 자세의 뼈 공간으로 옮긴 다음 현재 뼈 행렬을 적용해야 관절을 중심으로 움직입니다. 역바인드와 가중 스키닝을 좌표 계산과 Unity 코드로 연결합니다.",
+    "date": "2026-12-20",
+    "status": "scheduled",
+    "publishAt": "2026-12-20T11:57:00+09:00",
+    "source": "content/issues/note-2026-12-20-inverse-bind-matrices.md",
+    "assetDirectory": "assets/issues/note-2026-12-20-inverse-bind-matrices",
+    "coverImage": "bind-pivot.svg",
+    "format": "기술 해설",
+    "tags": [
+      "animation",
+      "rendering",
+      "unity",
+      "cpp",
+      "csharp",
+      "linear-blend-skinning",
+      "inverse-bind-matrix",
+      "technical-explainer"
+    ]
   }
 ]
