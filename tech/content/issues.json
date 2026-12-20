@@ -1076,7 +1076,7 @@
     "question": "뼈의 현재 행렬만 정점에 곱하면 왜 관절을 중심으로 회전하지 않을까요?",
     "summary": "메시의 정점을 기준 자세의 뼈 공간으로 옮긴 다음 현재 뼈 행렬을 적용해야 관절을 중심으로 움직입니다. 역바인드와 가중 스키닝을 좌표 계산과 Unity 코드로 연결합니다.",
     "date": "2026-12-20",
-    "status": "scheduled",
+    "status": "published",
     "publishAt": "2026-12-20T11:57:00+09:00",
     "source": "content/issues/note-2026-12-20-inverse-bind-matrices.md",
     "assetDirectory": "assets/issues/note-2026-12-20-inverse-bind-matrices",
@@ -1091,6 +1091,7 @@
       "linear-blend-skinning",
       "inverse-bind-matrix",
       "technical-explainer"
-    ]
+    ],
+    "publishedAt": "2026-12-20T02:57:00.060Z"
   }
 ]
