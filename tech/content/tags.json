@@ -1019,5 +1019,28 @@
       "Delta Compression",
       "Acknowledged Baseline"
     ]
+  },
+  {
+    "id": "linear-blend-skinning",
+    "group": "기법·원리",
+    "ko": "선형 혼합 스키닝",
+    "en": "Linear Blend Skinning",
+    "aliases": [
+      "LBS",
+      "선형 블렌드 스키닝",
+      "matrix palette skinning"
+    ]
+  },
+  {
+    "id": "inverse-bind-matrix",
+    "group": "기법·원리",
+    "ko": "역바인드 행렬",
+    "en": "Inverse Bind Matrix",
+    "aliases": [
+      "역 바인드 행렬",
+      "inverse bind matrices",
+      "bind pose matrix",
+      "역바인드 매트릭스"
+    ]
   }
 ]
