@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 318" width="390" height="318" role="img" aria-labelledby="title desc">
+<title id="title">레이캐스트 결과 버퍼 포화</title><desc id="desc">2, 5, 9미터에 충돌한 광선에서 2칸 버퍼는 9와 5만 포함할 수 있으며 5를 제외하면 9를 선택한다. 전체 결과에서는 2를 선택한다.</desc>
+<rect width="390" height="318" fill="#080f17"/>
+<g font-family="sans-serif" font-size="13" fill="#f3f0e8">
+<rect x="8" y="8" width="374" height="98" rx="8" fill="#13202c"/>
+<text x="20" y="30" font-weight="bold">광선의 세 교차점</text>
+<path d="M31 62 H358 l-8 -5 m8 5 l-8 5" stroke="#a2afab" stroke-width="2" fill="none"/>
+<circle cx="95" cy="62" r="7" fill="#d9eea6"/><circle cx="191" cy="62" r="7" fill="#a2afab"/><circle cx="319" cy="62" r="7" fill="#f3f0e8"/>
+<text x="31" y="85" text-anchor="middle" fill="#a2afab">0</text><text x="95" y="85" text-anchor="middle">2m</text><text x="191" y="85" text-anchor="middle">5m (제외)</text><text x="319" y="85" text-anchor="middle">9m</text>
+<rect x="8" y="114" width="374" height="94" rx="8" fill="#13202c"/>
+<text x="20" y="136" font-weight="bold">용량 2 · 가능한 반환 결과</text>
+<rect x="20" y="147" width="70" height="32" rx="4" fill="#33434e"/><rect x="96" y="147" width="70" height="32" rx="4" fill="#33434e"/>
+<text x="55" y="168" text-anchor="middle">9m</text><text x="131" y="168" text-anchor="middle">5m</text><path d="M176 163 H211 l-6 -4 m6 4 l-6 4" stroke="#a2afab" fill="none" stroke-width="1.5"/>
+<text x="222" y="159" fill="#f3f0e8">선택 9m</text><text x="222" y="177" fill="#a2afab">2m 누락 가능</text>
+<text x="20" y="194" font-size="12" fill="#a2afab">정렬해도 누락된 결과는 복원되지 않음</text>
+<rect x="8" y="216" width="374" height="94" rx="8" fill="#13202c"/>
+<text x="20" y="238" font-weight="bold">전체 결과 재질의</text>
+<rect x="20" y="249" width="54" height="32" rx="4" fill="#33434e"/><rect x="80" y="249" width="54" height="32" rx="4" fill="#33434e"/><rect x="140" y="249" width="54" height="32" rx="4" fill="#d9eea6"/>
+<text x="47" y="270" text-anchor="middle">9m</text><text x="107" y="270" text-anchor="middle">5m</text><text x="167" y="270" text-anchor="middle" fill="#080f17">2m</text><path d="M203 265 H229 l-6 -4 m6 4 l-6 4" stroke="#d9eea6" fill="none" stroke-width="1.5"/><text x="240" y="270" fill="#d9eea6" font-weight="bold">선택 2m</text>
+<text x="20" y="296" font-size="12" fill="#a2afab">5m는 규칙으로 제외 · 가상 예시</text>
+</g></svg>

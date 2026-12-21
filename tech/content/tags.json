@@ -1042,5 +1042,17 @@
       "bind pose matrix",
       "역바인드 매트릭스"
     ]
+  },
+  {
+    "id": "raycast-buffer-saturation",
+    "group": "기법·원리",
+    "ko": "레이캐스트 버퍼 포화",
+    "en": "Raycast Buffer Saturation",
+    "aliases": [
+      "RaycastNonAlloc",
+      "레이캐스트 결과 버퍼",
+      "physics query buffer",
+      "non-allocating raycast"
+    ]
   }
 ]
