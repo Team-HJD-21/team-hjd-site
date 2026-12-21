@@ -1102,7 +1102,7 @@
     "question": "레이캐스트 버퍼를 재사용했는데 왜 가까운 물체를 놓칠까요?",
     "summary": "재사용 버퍼가 가득 차면 저장된 결과가 가장 가까운 충돌이라는 보장이 없습니다. 반환 개수와 버퍼 용량을 비교하고, 필요한 경우 전체 결과를 다시 질의해 정확성을 유지합니다.",
     "date": "2026-12-21",
-    "status": "scheduled",
+    "status": "published",
     "publishAt": "2026-12-21T11:57:00+09:00",
     "source": "content/issues/note-2026-12-21-raycast-buffer-saturation.md",
     "assetDirectory": "assets/issues/note-2026-12-21-raycast-buffer-saturation",
@@ -1116,6 +1116,7 @@
       "unity",
       "csharp",
       "technical-explainer"
-    ]
+    ],
+    "publishedAt": "2026-12-21T02:57:00.058Z"
   }
 ]
