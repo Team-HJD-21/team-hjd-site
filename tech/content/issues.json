@@ -1118,5 +1118,27 @@
       "technical-explainer"
     ],
     "publishedAt": "2026-12-21T02:57:00.058Z"
+  },
+  {
+    "id": "note-2026-12-22-spsc-audio-command-queue",
+    "slug": "spsc-audio-command-queue",
+    "title": "게임 스레드가 잠깐 멈췄는데 왜 소리까지 끊길까요?",
+    "description": "게임 스레드와 오디오 콜백 사이의 SPSC 순환 버퍼, C++ acquire/release 동기화와 포화 정책을 설명합니다.",
+    "question": "게임 스레드가 잠깐 멈췄는데 왜 소리까지 끊길까요?",
+    "summary": "오디오 콜백이 게임 스레드의 잠금을 기다리면 계산이 가벼워도 소리가 끊길 수 있습니다. 한 생산자와 한 소비자의 순환 버퍼를 만들고 두 방향의 acquire/release로 명령 전달과 공간 재사용을 안전하게 연결합니다.",
+    "date": "2026-12-22",
+    "status": "scheduled",
+    "publishAt": "2026-12-22T11:57:00+09:00",
+    "source": "content/issues/note-2026-12-22-spsc-audio-command-queue.md",
+    "assetDirectory": "assets/issues/note-2026-12-22-spsc-audio-command-queue",
+    "coverImage": "spsc-ring.svg",
+    "format": "기술 해설",
+    "tags": [
+      "game-audio",
+      "multithreading",
+      "spsc-ring-buffer",
+      "cpp",
+      "technical-explainer"
+    ]
   }
 ]

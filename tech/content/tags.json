@@ -1054,5 +1054,18 @@
       "physics query buffer",
       "non-allocating raycast"
     ]
+  },
+  {
+    "id": "spsc-ring-buffer",
+    "group": "기법·원리",
+    "ko": "단일 생산자·소비자 순환 버퍼",
+    "en": "SPSC Ring Buffer",
+    "aliases": [
+      "SPSC",
+      "순환 큐",
+      "링 버퍼",
+      "single producer single consumer",
+      "lock-free ring buffer"
+    ]
   }
 ]
