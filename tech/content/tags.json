@@ -1067,5 +1067,19 @@
       "single producer single consumer",
       "lock-free ring buffer"
     ]
+  },
+  {
+    "id": "vertex-cache-locality",
+    "group": "기법·원리",
+    "ko": "정점 캐시 지역성",
+    "en": "Vertex Cache Locality",
+    "aliases": [
+      "정점 재사용",
+      "정점 캐시 최적화",
+      "vertex reuse",
+      "post-transform cache",
+      "vertex cache optimization",
+      "ACMR"
+    ]
   }
 ]
