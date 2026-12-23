@@ -1150,7 +1150,7 @@
     "question": "삼각형 개수는 그대로인데 왜 정점 셰이더의 작업량이 달라질까요?",
     "summary": "정점이 가까운 삼각형에서 다시 사용되면 GPU가 정점 처리 결과를 재사용할 기회가 많아집니다. 두 사각형의 인덱스 순서로 재사용 횟수를 계산하고 메시 최적화와 실제 GPU 측정을 연결합니다.",
     "date": "2026-12-23",
-    "status": "scheduled",
+    "status": "published",
     "publishAt": "2026-12-23T11:57:00+09:00",
     "source": "content/issues/note-2026-12-23-vertex-cache-locality.md",
     "assetDirectory": "assets/issues/note-2026-12-23-vertex-cache-locality",
@@ -1163,6 +1163,7 @@
       "unity",
       "cpp",
       "technical-explainer"
-    ]
+    ],
+    "publishedAt": "2026-12-23T02:57:00.053Z"
   }
 ]
