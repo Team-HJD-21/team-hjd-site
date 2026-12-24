@@ -1174,7 +1174,7 @@
     "question": "적 하나를 지웠는데 왜 다음 적은 Update를 건너뛸까요?",
     "summary": "중간 원소를 삭제하면 다음 원소가 앞당겨지므로 인덱스까지 증가시키면 방문을 건너뜁니다. 갱신과 제거를 분리하는 C++17 예제에서 Unity ECS의 구조적 변경 지연까지 연결합니다.",
     "date": "2026-12-24",
-    "status": "scheduled",
+    "status": "published",
     "publishAt": "2026-12-24T11:57:00+09:00",
     "source": "content/issues/note-2026-12-24-deferred-entity-removal.md",
     "assetDirectory": "assets/issues/note-2026-12-24-deferred-entity-removal",
@@ -1188,6 +1188,7 @@
       "csharp",
       "unity",
       "technical-explainer"
-    ]
+    ],
+    "publishedAt": "2026-12-24T02:57:00.053Z"
   }
 ]
