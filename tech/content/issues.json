@@ -1165,5 +1165,29 @@
       "technical-explainer"
     ],
     "publishedAt": "2026-12-23T02:57:00.053Z"
+  },
+  {
+    "id": "note-2026-12-24-deferred-entity-removal",
+    "slug": "deferred-entity-removal",
+    "title": "적 하나를 지웠는데 왜 다음 적은 Update를 건너뛸까요?",
+    "description": "배열 순회 중 삭제가 다음 적의 갱신을 건너뛰는 이유와 생존 원소 압축, ECS 명령 버퍼를 알아봅니다.",
+    "question": "적 하나를 지웠는데 왜 다음 적은 Update를 건너뛸까요?",
+    "summary": "중간 원소를 삭제하면 다음 원소가 앞당겨지므로 인덱스까지 증가시키면 방문을 건너뜁니다. 갱신과 제거를 분리하는 C++17 예제에서 Unity ECS의 구조적 변경 지연까지 연결합니다.",
+    "date": "2026-12-24",
+    "status": "scheduled",
+    "publishAt": "2026-12-24T11:57:00+09:00",
+    "source": "content/issues/note-2026-12-24-deferred-entity-removal.md",
+    "assetDirectory": "assets/issues/note-2026-12-24-deferred-entity-removal",
+    "coverImage": "deferred-removal.svg",
+    "format": "기술 해설",
+    "tags": [
+      "engine-internals",
+      "optimization",
+      "deferred-structural-changes",
+      "cpp",
+      "csharp",
+      "unity",
+      "technical-explainer"
+    ]
   }
 ]

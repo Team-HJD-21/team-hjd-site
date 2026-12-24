@@ -1081,5 +1081,19 @@
       "vertex cache optimization",
       "ACMR"
     ]
+  },
+  {
+    "id": "deferred-structural-changes",
+    "group": "기법·원리",
+    "ko": "구조적 변경 지연",
+    "en": "Deferred Structural Changes",
+    "aliases": [
+      "지연 제거",
+      "일괄 삭제",
+      "반복자 무효화",
+      "iterator invalidation",
+      "entity command buffer",
+      "compaction"
+    ]
   }
 ]

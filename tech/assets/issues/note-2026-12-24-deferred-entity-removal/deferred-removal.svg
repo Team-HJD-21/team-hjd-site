@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="620" viewBox="0 0 780 620">
+<title>즉시 삭제와 지연 제거의 방문 순서</title>
+<rect width="780" height="620" fill="#080f17"/>
+<g font-family="sans-serif" fill="#f3f0e8">
+<rect x="24" y="24" width="732" height="320" rx="16" fill="#13202c"/>
+<text x="48" y="62" font-size="28" font-weight="bold">즉시 삭제: C를 건너뜁니다</text>
+<text x="48" y="101" font-size="24" fill="#a2afab">B 처리 직후 (i = 1)</text>
+<rect x="48" y="118" width="150" height="56" rx="8" fill="#263541" stroke="#a2afab" stroke-width="2"/><text x="123" y="154" text-anchor="middle" font-size="28">0: A</text><rect x="222" y="118" width="150" height="56" rx="8" fill="#354651" stroke="#d9eea6" stroke-width="2"/><text x="297" y="154" text-anchor="middle" font-size="28">1: B</text><rect x="396" y="118" width="150" height="56" rx="8" fill="#263541" stroke="#a2afab" stroke-width="2"/><text x="471" y="154" text-anchor="middle" font-size="28">2: C</text><rect x="570" y="118" width="150" height="56" rx="8" fill="#263541" stroke="#a2afab" stroke-width="2"/><text x="645" y="154" text-anchor="middle" font-size="28">3: D</text>
+<text x="48" y="208" font-size="24" fill="#a2afab">B 삭제 + i 증가 → i = 2</text>
+<rect x="48" y="225" width="150" height="56" rx="8" fill="#263541" stroke="#a2afab"/><text x="123" y="261" text-anchor="middle" font-size="28" fill="#f3f0e8">0: A</text><rect x="222" y="225" width="150" height="56" rx="8" fill="#263541" stroke="#a2afab"/><text x="297" y="261" text-anchor="middle" font-size="28" fill="#f3f0e8">1: C</text><rect x="396" y="225" width="150" height="56" rx="8" fill="#d9eea6" stroke="#a2afab"/><text x="471" y="261" text-anchor="middle" font-size="28" fill="#080f17">2: D</text>
+<text x="297" y="313" font-size="24" fill="#a2afab" text-anchor="middle">C 미방문</text>
+<text x="471" y="313" font-size="24" fill="#d9eea6" text-anchor="middle">다음 방문</text>
+<rect x="24" y="362" width="732" height="234" rx="16" fill="#13202c"/>
+<text x="48" y="400" font-size="28" font-weight="bold">지연 제거: 모두 방문 후 압축</text>
+<rect x="48" y="420" width="150" height="56" rx="8" fill="#263541" stroke="#a2afab"/><text x="123" y="456" text-anchor="middle" font-size="28">A ✓</text><rect x="222" y="420" width="150" height="56" rx="8" fill="#263541" stroke="#a2afab"/><text x="297" y="456" text-anchor="middle" font-size="28">B ×</text><rect x="396" y="420" width="150" height="56" rx="8" fill="#263541" stroke="#a2afab"/><text x="471" y="456" text-anchor="middle" font-size="28">C ×</text><rect x="570" y="420" width="150" height="56" rx="8" fill="#263541" stroke="#a2afab"/><text x="645" y="456" text-anchor="middle" font-size="28">D ✓</text>
+<path d="M123 477 V518 M645 477 V495 H297 V518" fill="none" stroke="#d9eea6" stroke-width="3"/>
+<path d="M115 510 L123 518 L131 510 M289 510 L297 518 L305 510" fill="none" stroke="#d9eea6" stroke-width="3"/>
+<rect x="48" y="525" width="150" height="56" rx="8" fill="#d9eea6"/><text x="123" y="561" text-anchor="middle" font-size="28" fill="#080f17">0: A</text><rect x="222" y="525" width="150" height="56" rx="8" fill="#d9eea6"/><text x="297" y="561" text-anchor="middle" font-size="28" fill="#080f17">1: D</text>
+<text x="405" y="558" font-size="24" fill="#a2afab">생존 원소만 유지</text>
+</g></svg>
