@@ -1095,5 +1095,19 @@
       "entity command buffer",
       "compaction"
     ]
+  },
+  {
+    "id": "swapchain-presentation",
+    "group": "기법·원리",
+    "ko": "스왑체인 표시 모드",
+    "en": "Swapchain Presentation Modes",
+    "aliases": [
+      "표시 대기열",
+      "프레임 페이싱",
+      "present mode",
+      "FIFO presentation",
+      "MAILBOX presentation",
+      "frame pacing"
+    ]
   }
 ]
