@@ -1199,7 +1199,7 @@
     "question": "60Hz 화면에 두 프레임을 그렸는데 왜 더 오래된 장면이 보일까요?",
     "summary": "GPU가 두 이미지를 완성해도 FIFO는 오래된 요청부터 표시합니다. MAILBOX가 새 요청으로 교체하는 방식과 한 갱신 주기의 대기 차이, 렌더링 비용 및 프레임 페이싱의 손익을 알아봅니다.",
     "date": "2026-12-25",
-    "status": "scheduled",
+    "status": "published",
     "publishAt": "2026-12-25T11:57:00+09:00",
     "source": "content/issues/note-2026-12-25-swapchain-present-queue.md",
     "assetDirectory": "assets/issues/note-2026-12-25-swapchain-present-queue",
@@ -1212,6 +1212,7 @@
       "cpp",
       "swapchain-presentation",
       "technical-explainer"
-    ]
+    ],
+    "publishedAt": "2026-12-25T02:57:00.066Z"
   }
 ]
