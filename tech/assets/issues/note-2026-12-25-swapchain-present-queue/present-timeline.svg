@@ -10,11 +10,11 @@
 <g stroke="#d9eea6" stroke-width="3"><path d="M207.2 145 V182"/><path d="M274.4 145 V182"/></g>
 <g fill="#d9eea6" text-anchor="middle" font-size="20"><text x="207.2" y="204">A</text><text x="274.4" y="204">B</text><text x="207.2" y="227">4ms</text><text x="274.4" y="227">8ms</text></g>
 <text x="48" y="281" font-size="22">FIFO</text>
-<rect x="140" y="248" width="280" height="48" rx="5" fill="#34444e"/><rect x="420" y="248" width="280" height="48" rx="5" fill="#55705b"/><rect x="692" y="248" width="40" height="48" rx="5" fill="#d9eea6"/>
-<g font-size="24" text-anchor="middle"><text x="280" y="280">O</text><text x="560" y="280">A</text><text x="712" y="280" fill="#080f17">B</text></g>
+<rect x="140" y="248" width="280" height="48" rx="5" fill="#34444e"/><rect x="420" y="248" width="280" height="48" rx="5" fill="#55705b"/><rect x="700" y="248" width="32" height="48" rx="5" fill="#d9eea6"/>
+<g font-size="24" text-anchor="middle"><text x="280" y="280">O</text><text x="560" y="280">A</text><text x="716" y="280" fill="#080f17">B</text></g>
 <path d="M274.4 318 H700 M274.4 309 V327 M700 309 V327" stroke="#d9eea6" stroke-width="2"/>
 <text x="487.2" y="348" font-size="22" text-anchor="middle" fill="#d9eea6">B wait 25.33ms</text>
-<text x="48" y="400" font-size="20">MAILBOX</text>
+<text x="48" y="400" font-size="17">MAILBOX</text>
 <rect x="140" y="369" width="280" height="48" rx="5" fill="#34444e"/><rect x="420" y="369" width="312" height="48" rx="5" fill="#d9eea6"/>
 <g font-size="24" text-anchor="middle"><text x="280" y="401">O</text><text x="560" y="401" fill="#080f17">B</text></g>
 <path d="M274.4 440 H420 M274.4 431 V449 M420 431 V449" stroke="#d9eea6" stroke-width="2"/>
