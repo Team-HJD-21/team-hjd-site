@@ -1223,7 +1223,7 @@
     "question": "적 300마리가 같은 목표를 향할 때 왜 경로를 300번 찾아야 할까요?",
     "summary": "같은 목표와 이동 규칙을 공유한다면 목표에서 한 번 역탐색해 각 칸의 다음 방향을 저장할 수 있습니다. BFS 거리장과 가중치가 있는 다익스트라, 필드 재구축의 손익을 살펴봅니다.",
     "date": "2026-12-26",
-    "status": "scheduled",
+    "status": "published",
     "publishAt": "2026-12-26T11:57:00+09:00",
     "source": "content/issues/note-2026-12-26-shared-flow-field.md",
     "assetDirectory": "assets/issues/note-2026-12-26-shared-flow-field",
@@ -1235,6 +1235,7 @@
       "cpp",
       "flow-field-pathfinding",
       "technical-explainer"
-    ]
+    ],
+    "publishedAt": "2026-12-26T02:57:00.062Z"
   }
 ]
