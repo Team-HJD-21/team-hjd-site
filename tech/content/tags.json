@@ -1109,5 +1109,19 @@
       "MAILBOX presentation",
       "frame pacing"
     ]
+  },
+  {
+    "id": "flow-field-pathfinding",
+    "group": "기법·원리",
+    "ko": "흐름장 경로 탐색",
+    "en": "Flow Field Pathfinding",
+    "aliases": [
+      "흐름장",
+      "거리장",
+      "flow field",
+      "distance field",
+      "Dijkstra map",
+      "BFS"
+    ]
   }
 ]
