@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { resolve, join } from 'node:path';
+import { PRIOR_ISSUE, priorApproval } from '../src/prior-issue-recovery.mjs';
 
 export const REQUEST_PATH = 'tech/operations/release-request.json';
 const REPOSITORY = 'Team-HJD-21/team-hjd-site';
@@ -19,7 +20,7 @@ const seoulDate = now => { const p = seoulParts(now); return `${p.year}-${p.mont
 export function validateRecovery(request, now = new Date()) {
   if (!Number.isFinite(now.getTime())) fail('Invalid release clock.');
   if (!request || typeof request !== 'object' || Array.isArray(request)) fail('Missing recovery approval.');
-  const allowed = new Set(['version', 'requestId', 'date', 'issueId', 'reason', 'requestedAt', 'expiresAt', 'allowLate', 'dryRun', 'confirm', 'expectedBaseSha']);
+  const allowed = new Set(['version', 'requestId', 'date', 'issueId', 'reason', 'requestedAt', 'expiresAt', 'allowLate', 'dryRun', 'confirm', 'expectedBaseSha', 'priorIssueDate']);
   if (Object.keys(request).some(key => !allowed.has(key))) fail('Unexpected recovery field; recipients and mail content are not accepted.');
   if (request.version !== 1 || typeof request.requestId !== 'string' || !/^[a-z0-9][a-z0-9-]{7,79}$/.test(request.requestId)) fail('Invalid recovery request ID.');
   if (request.date !== seoulDate(now)) fail('Recovery is limited to the current Seoul date.');
@@ -31,6 +32,7 @@ export function validateRecovery(request, now = new Date()) {
   const start = timestamp(request.requestedAt), end = timestamp(request.expiresAt), current = now.getTime();
   if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start || end - start > 3600000 || start > current + 60000 || end <= current) fail('Recovery approval expired or exceeds its one-hour lifetime.');
   if (request.expectedBaseSha !== undefined && !SHA.test(request.expectedBaseSha)) fail('Invalid expected base SHA.');
+  if (request.priorIssueDate !== undefined && !priorApproval(request, now.getTime())) fail('Invalid bounded prior-issue recovery approval.');
   return { ...request, reason: request.reason.trim() };
 }
 
@@ -61,6 +63,11 @@ export function planRelease(issues, now = new Date(), { recovery = null } = {}) 
   const parts = seoulParts(now), today = `${parts.year}-${parts.month}-${parts.day}`;
   const minutes = Number(parts.hour) * 60 + Number(parts.minute);
   const approval = recovery ? validateRecovery(recovery, now) : null;
+  if (approval?.priorIssueDate) {
+    const matches=issues.filter(i=>i.date===PRIOR_ISSUE.date);
+    if(matches.length!==1||matches[0].id!==PRIOR_ISSUE.id||matches[0].slug!==PRIOR_ISSUE.slug||matches[0].status!=='published'||Date.parse(matches[0].publishAt)/1000!==PRIOR_ISSUE.cutoff)fail('Prior recovery requires the original published issue.');
+    return {state:'already_published',today,issueDate:PRIOR_ISSUE.date,ids:[PRIOR_ISSUE.id],priorRecovery:true};
+  }
   const published = issues.filter(issue => issue.date === today && issue.status === 'published');
   if (published.length > 1) fail(`Multiple published issues for ${today}.`);
   if (approval) {
@@ -81,8 +88,13 @@ export function planRelease(issues, now = new Date(), { recovery = null } = {}) 
 
 export async function release({ project, write = false, now = new Date(), recovery = null }) {
   const { loadContent } = await import('./content.mjs');
-  const { allIssues } = await loadContent(project, { today: seoulDate(now) });
+  const { allIssues, documents } = await loadContent(project, { today: seoulDate(now) });
   const plan = planRelease(allIssues, now, { recovery });
+  if (plan.priorRecovery) {
+    const {publicationVersion}=await import('./publication-version.mjs');
+    const issue=allIssues.find(i=>i.id===PRIOR_ISSUE.id);
+    if(await publicationVersion(project,issue,documents.get(issue.id))!==PRIOR_ISSUE.version)fail('Original prior-issue content version differs.');
+  }
   if (write && recovery?.dryRun) fail('Dry-run recovery cannot write a publication.');
   if (write && plan.state === 'not_ready') fail(`No scheduled issue is ready for ${plan.today}.`);
   const changed = write && plan.state === 'ready';
@@ -135,7 +147,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const options = args[0] === '--from-event' ? await contextFromEvent(project) : { write: args.includes('--write') };
     const result = await release({ project, ...options });
     console.log(JSON.stringify(result));
-    if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, `changed=${result.changed}\nissue_ids=${result.ids.join(',')}\nissue_date=${result.today}\ndry_run=${result.dryRun}\n`);
+    if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, `changed=${result.changed}\nissue_ids=${result.ids.join(',')}\nissue_date=${result.issueDate || result.today}\nprior_recovery=${result.priorRecovery===true}\ndry_run=${result.dryRun}\n`);
     if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, `## 뉴스레터 웹 발행\n\n\`\`\`json\n${JSON.stringify(result, null, 2)}\n\`\`\`\n\n메일 수락과 실제 수신은 별도 확인합니다.\n`);
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown release failure';

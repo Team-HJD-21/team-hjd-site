@@ -146,6 +146,13 @@ jobs:
         env:
           ISSUE_IDS: ${{ steps.gate.outputs.issue_ids }}
         run: node tech/scripts/inspect-live.mjs
+      - name: Inspect bounded prior-issue audience without sending
+        id: prior_preview
+        if: steps.gate.outputs.prior_recovery == 'true' && steps.gate.outputs.dry_run == 'true' && steps.inspect.outcome == 'success' && steps.connection.outcome == 'success'
+        env:
+          ISSUE_IDS: ${{ steps.gate.outputs.issue_ids }}
+          ISSUE_DATE: ${{ steps.gate.outputs.issue_date }}
+        run: node tech/scripts/deliver.mjs --prior-dry-run
       - name: Record failure and recovery instructions
         if: failure()
         run: |
@@ -156,7 +163,7 @@ jobs:
         if: always()
         env:
           RESULT_KIND: release
-          REQUIRED_STEPS: checkout,node,contracts,pandoc,warm,gate${{ steps.gate.outputs.changed == 'true' && ',build,publish' || '' }}${{ steps.gate.outputs.issue_ids != '' && steps.gate.outputs.dry_run == 'false' && ',web,connection,deliver' || '' }}${{ steps.gate.outputs.issue_ids != '' && steps.gate.outputs.dry_run == 'true' && ',build,connection,inspect' || '' }}
+          REQUIRED_STEPS: checkout,node,contracts,pandoc,warm,gate${{ steps.gate.outputs.changed == 'true' && ',build,publish' || '' }}${{ steps.gate.outputs.issue_ids != '' && steps.gate.outputs.dry_run == 'false' && ',web,connection,deliver' || '' }}${{ steps.gate.outputs.issue_ids != '' && steps.gate.outputs.dry_run == 'true' && ',build,connection,inspect' || '' }}${{ steps.gate.outputs.prior_recovery == 'true' && steps.gate.outputs.dry_run == 'true' && ',prior_preview' || '' }}
           STEP_RESULTS: ${{ toJSON(steps) }}
           RESULT_PHASE: artifact
         run: |
@@ -182,7 +189,7 @@ jobs:
         if: always()
         env:
           RESULT_KIND: release
-          REQUIRED_STEPS: checkout,node,contracts,pandoc,warm,gate${{ steps.gate.outputs.changed == 'true' && ',build,publish' || '' }}${{ steps.gate.outputs.issue_ids != '' && steps.gate.outputs.dry_run == 'false' && ',web,connection,deliver' || '' }}${{ steps.gate.outputs.issue_ids != '' && steps.gate.outputs.dry_run == 'true' && ',build,connection,inspect' || '' }},result,upload_result
+          REQUIRED_STEPS: checkout,node,contracts,pandoc,warm,gate${{ steps.gate.outputs.changed == 'true' && ',build,publish' || '' }}${{ steps.gate.outputs.issue_ids != '' && steps.gate.outputs.dry_run == 'false' && ',web,connection,deliver' || '' }}${{ steps.gate.outputs.issue_ids != '' && steps.gate.outputs.dry_run == 'true' && ',build,connection,inspect' || '' }}${{ steps.gate.outputs.prior_recovery == 'true' && steps.gate.outputs.dry_run == 'true' && ',prior_preview' || '' }},result,upload_result
           STEP_RESULTS: ${{ toJSON(steps) }}
           RESULT_PHASE: final
         run: |

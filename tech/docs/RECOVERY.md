@@ -93,3 +93,9 @@ npm run build:cloudflare
 ## 실행 완료와 진단 기록
 
 WORKFLOW_COMPLETION.md를 함께 확인합니다. 원고 검사·회사 배포·발행·모니터는 역할에 맞게 기동하고, 실패 후에도 독립 검사와 최종 진단 저장을 수행합니다. workflow-result artifact는 업무 단계 스냅샷이며 마지막 phase=final 로그/summary에 업로드 결과까지 기록합니다. 이 단계 결과만으로 공개·메일 성공이라 판단하지 않습니다.
+
+## 2026-12-27 한정 26일 호 복구 (별도 승인)
+
+기존 방법 B의 격리된 main push에만 `date: "2026-12-27"`, `priorIssueDate: "2026-12-26"`, `issueId: "note-2026-12-26-shared-flow-field"`, `allowLate: true`를 사용합니다. 승인 시작 및 종료는 27일 KST, 최대 1시간, 먼저 dryRun=true입니다. 원래 공개 호 내용 해시 2bb1def8c7780295f27f71cc146b4d155864cf178e85ef3db942452cc1d07b8b 및 26일 11:57 KST cutoff를 고정합니다. 서버는 기존 서명 검증을 통과한 push 토큰의 SHA에 있는 승인 파일을 확인합니다. 기존 receipt와 현재 활성/동의 조건을 유지하며 unresolved 또는 한도 부족 시 전송하지 않습니다. dry-run의 실제 운영 공개 및 집계 확인 뒤에만 새 requestId와 최신 base의 별도 승인 push를 실행합니다. 날짜가 지나면 예외는 무효입니다. 사과 안내는 기존 workflow_dispatch 전용으로 이 경로에 포함되지 않습니다. 이 PR 자체는 발송 승인이 아닙니다.
+
+이 예외는 정규 구독 발송용 OIDC 서명·audience·저장소 ID·main·workflow 검증을 그대로 사용하고 push SHA에 있는 고정 승인 파일을 추가로 검증합니다. 20초 미만 남은 승인으로는 새로운 제공자 요청을 시작하지 않습니다. 운영 안내 메일은 별도의 승인 ID와 workflow_dispatch 이벤트 검증이 있어 기존 push로 전환하지 않습니다. 향후 별도 안내 요청 경로가 필요하다면 기존 operator dispatch와 동등한 신뢰 정책, exact notice allowlist, isolated commit SHA, 별도 명시적 승인 및 수신 대상/receipt/한도 검증을 설계하고 승인받아야 합니다. 이번 변경에서는 새 인증 경로나 권한을 추가하지 않습니다.

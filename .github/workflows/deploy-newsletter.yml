@@ -83,6 +83,12 @@ jobs:
         if: ${{ !cancelled() && steps.pandoc.outcome == 'success' }}
         working-directory: tech
         run: npm run build:cloudflare -- --build-only --check-scheduled
+      - name: Verify the prior incident production article without credentials or email
+        id: incident_publication
+        if: github.event_name == 'pull_request' && github.head_ref == 'ops/dec27-bounded-prior-recovery' && steps.build.outcome == 'success'
+        env:
+          ISSUE_IDS: note-2026-12-26-shared-flow-field
+        run: node tech/scripts/inspect-live.mjs
       - name: Save validated static website artifact
         id: site_artifact
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
@@ -97,7 +103,7 @@ jobs:
         if: always()
         env:
           RESULT_KIND: validation
-          REQUIRED_STEPS: checkout,node,content,tests,pandoc,build,site_artifact
+          REQUIRED_STEPS: checkout,node,content,tests,pandoc,build,site_artifact${{ github.event_name == 'pull_request' && github.head_ref == 'ops/dec27-bounded-prior-recovery' && ',incident_publication' || '' }}
           STEP_RESULTS: ${{ toJSON(steps) }}
           RESULT_PHASE: artifact
         run: |
@@ -123,7 +129,7 @@ jobs:
         if: always()
         env:
           RESULT_KIND: validation
-          REQUIRED_STEPS: checkout,node,content,tests,pandoc,build,site_artifact,result,upload_result
+          REQUIRED_STEPS: checkout,node,content,tests,pandoc,build,site_artifact${{ github.event_name == 'pull_request' && github.head_ref == 'ops/dec27-bounded-prior-recovery' && ',incident_publication' || '' }},result,upload_result
           STEP_RESULTS: ${{ toJSON(steps) }}
           RESULT_PHASE: final
         run: |
