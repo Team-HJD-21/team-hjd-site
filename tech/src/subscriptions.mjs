@@ -193,7 +193,19 @@ export async function handleSubscription(request, env, {fetcher=fetch, clock=()=
  // Never return exception text, token, response body, SQL, addresses, or provider data.
  let priorStage=null;
  try {
-  await init(db,now);
+  // The bounded recovery preview must not run schema initialization or TTL cleanup.
+  // Other routes retain their existing initialization and expiry policy.
+  const priorPreview=path==='/api/internal/deliver'&&data?.priorRecovery===true&&data?.dryRun===true;
+  if(path==='/api/internal/check'&&data?.priorRecovery===true){
+   const token=(request.headers.get('authorization')||'').replace(/^Bearer /,'');
+   const claims=JSON.parse(new TextDecoder().decode(unb64(token.split('.')[1])));
+   if(data.dryRun!==true||Object.keys(data).length!==2||claims.event_name!=='push'||typeof claims.sha!=='string'||!/^[a-f0-9]{40}$/.test(claims.sha))return json({error:'prior_recovery_unavailable'},409);
+   priorStage='prior_check_query_failed';
+   for(const sql of ['SELECT 1 FROM subscribers LIMIT 1','SELECT 1 FROM deliveries LIMIT 1','SELECT 1 FROM limits LIMIT 1'])await db.prepare(sql).first();
+   priorStage=null;
+   return json({authenticated:true,databaseReady:true,mailConfigured:true,readOnly:true});
+  }
+  if(!priorPreview)await init(db,now);
   if(path==='/api/internal/monitor'){
    try{return json(await encryptMonitorReport(await monitorSnapshot(db,{date:data.date,now,assets:env.ASSETS}),data.publicKey,data.requestId));}
    catch{return json({error:'invalid_monitor_request'},400);}

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
-import {handleSubscription,CONSENT_VERSION,SITE,verifyActionsToken} from './subscriptions.mjs';
+import {handleSubscription,CONSENT_VERSION,SITE,verifyActionsToken,SCHEMA} from './subscriptions.mjs';
 import {renderEmail} from './email-template.mjs';
 import {DELAY_NOTICE, DECEMBER_26_NOTICE} from './delay-notice.mjs';
 function database() {
@@ -394,15 +394,40 @@ test('authenticated prior preview isolates approval, manifest and aggregate faul
  ];
  for(const [where,inject,code,status] of cases){
   const f=fixture({auth,priorRequest,priorIssue,initialTime:new Date(start*1000).toISOString(),priorFault:url=>(url.includes('raw.githubusercontent.com')?'approval':'manifest')===where?inject():null});
+  await f.db.exec(SCHEMA);
   const result=await f.call('/api/internal/deliver',body,headers);
   assert.equal(result.status,status,code);const data=await result.json();assert.equal(data.error,code);assert.ok(!JSON.stringify(data).includes('private@example.test'));assert.equal(f.sent.length,0);
   assert.equal(f.db.raw.prepare('SELECT COUNT(*) AS n FROM deliveries').get().n,0);
  }
  for(const [query,code] of [['SELECT count FROM limits','prior_capacity_query_failed'],['SELECT COUNT(*) AS count FROM subscribers','prior_cohort_query_failed'],["state IN ('quota','rejected','uncertain','pending')",'prior_unresolved_query_failed'],['SELECT COUNT(*) AS count FROM deliveries WHERE purpose=? AND receipt LIKE ?','prior_receipt_query_failed']]){
   const f=fixture({auth,priorRequest,priorIssue,initialTime:new Date(start*1000).toISOString()});
+  await f.db.exec(SCHEMA);
   const prepare=f.db.prepare.bind(f.db);f.db.prepare=sql=>(code==='prior_receipt_query_failed'?sql===query:sql.includes(query))?fail():prepare(sql);
   const result=await f.call('/api/internal/deliver',body,headers);
   assert.equal(result.status,503,code);const data=await result.json();assert.equal(data.error,code);assert.ok(!JSON.stringify(data).includes('private@example.test'));assert.equal(f.sent.length,0);
   assert.equal(f.db.raw.prepare('SELECT COUNT(*) AS n FROM deliveries').get().n,0);
  }
+});
+
+
+test('bounded prior preview and connection probe never initialize or clean up production data',async()=>{
+ const at=PRIOR_ISSUE.cutoff,start=Date.parse('2026-12-27T20:30:00+09:00')/1000;
+ const auth=await signedToken({iat:start,nbf:start-1,exp:start+600,event_name:'push',sha:'b'.repeat(40)});
+ const priorRequest={version:1,requestId:'recovery-20261227-readonly',date:PRIOR_ISSUE.approvalDate,priorIssueDate:PRIOR_ISSUE.date,issueId:PRIOR_ISSUE.id,reason:'Test read-only incident recovery',requestedAt:'2026-12-27T20:20:00+09:00',expiresAt:'2026-12-27T21:00:00+09:00',allowLate:true,dryRun:true,confirm:'publish-and-send-once',expectedBaseSha:'a'.repeat(40)};
+ const priorIssue={id:PRIOR_ISSUE.id,date:PRIOR_ISSUE.date,title:PRIOR_ISSUE.title,summary:PRIOR_ISSUE.summary,url:SITE+'/'+PRIOR_ISSUE.date+'/'+PRIOR_ISSUE.slug+'/',contentVersion:PRIOR_ISSUE.version};
+ const f=fixture({auth,priorRequest,priorIssue,initialTime:new Date(at*1000).toISOString()});
+ await f.call('/api/subscribe',f.consent);await f.call('/api/confirm',{token:f.token()});f.advance(start-at);
+ await f.db.prepare('INSERT INTO deliveries VALUES(?,?,?,?,?,?)').bind('old-test-receipt','old-test-subscriber','issue','queued','mock',start-31*86400).run();
+ await f.db.prepare('INSERT INTO limits VALUES(?,?,?)').bind('expired-test',1,start-1).run();
+ const before=f.db.raw.prepare('SELECT COUNT(*) AS n FROM deliveries').get().n;
+ let attemptedWrites=0;const noWrite=()=>{attemptedWrites++;throw new Error('Unexpected database write');};
+ const originalExec=f.db.exec,originalBatch=f.db.batch,originalPrepare=f.db.prepare;
+ f.db.exec=noWrite;f.db.batch=noWrite;f.db.prepare=sql=>{if(!/^SELECT\b/i.test(sql))return noWrite();const statement=originalPrepare.call(f.db,sql);statement.run=noWrite;return statement;};
+ const headers={authorization:'Bearer '+auth.token};
+ const check=await f.call('/api/internal/check',{priorRecovery:true,dryRun:true},headers);assert.equal(check.status,200);assert.equal((await check.json()).readOnly,true);
+ const preview=await f.call('/api/internal/deliver',{issueId:PRIOR_ISSUE.id,contentVersion:PRIOR_ISSUE.version,priorRecovery:true,dryRun:true},headers);assert.equal(preview.status,200);const counts=await preview.json();assert.equal(counts.remaining,1);assert.equal(counts.queued,0);assert.equal(counts.unresolved,0);assert.equal(f.sent.length,1);assert.equal(attemptedWrites,0);
+ assert.equal(f.db.raw.prepare('SELECT COUNT(*) AS n FROM deliveries').get().n,before);assert.equal(f.db.raw.prepare("SELECT count FROM limits WHERE bucket='expired-test'").get().count,1);
+ f.db.exec=originalExec;f.db.batch=originalBatch;f.db.prepare=originalPrepare;
+ assert.equal((await f.call('/api/internal/check',{},headers)).status,200);
+ assert.equal(f.db.raw.prepare("SELECT count FROM limits WHERE bucket='expired-test'").get(),undefined);assert.equal(f.db.raw.prepare("SELECT receipt FROM deliveries WHERE receipt='old-test-receipt'").get(),undefined);
 });

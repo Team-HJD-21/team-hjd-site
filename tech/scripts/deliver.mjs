@@ -1,5 +1,5 @@
 // GitHub Actions OIDC only; never print the bearer token or recipient data.
-import { appendFile } from 'node:fs/promises';
+import { appendFile, readFile } from 'node:fs/promises';
 import { loadContent } from './content.mjs';
 import { publicationVersion } from './publication-version.mjs';
 import { fileURLToPath } from 'node:url';
@@ -45,9 +45,20 @@ if(process.argv.includes('--check')){
  const header=JSON.parse(Buffer.from(token.split('.')[0],'base64url').toString());
  const {verifyActionsToken}=await import('../src/subscriptions.mjs');
  console.log(JSON.stringify({oidcDiagnostics:{algorithm:header.alg,audience:claims.aud,repository:claims.repository,subject:claims.sub,ref:claims.ref,workflow:claims.workflow_ref,lifetime:claims.exp-claims.iat,notBeforeDelta:claims.nbf-Date.now()/1000,expiresIn:claims.exp-Date.now()/1000,localVerification:await verifyActionsToken(token)}}));
- const response=await fetch(`${site}/api/internal/check`,{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:'{}',signal:AbortSignal.timeout(30000)});
- console.log(JSON.stringify(await response.json()));
- if(!response.ok)throw new Error(`Authenticated connection check failed (${response.status}).`);
+ let readOnly=false;
+ if(process.env.GITHUB_EVENT_NAME==='push'){
+  const project=fileURLToPath(new URL('../',import.meta.url));
+  const candidate=JSON.parse(await readFile(new URL('../operations/release-request.json',import.meta.url),'utf8'));
+  if(candidate.priorIssueDate&&candidate.dryRun===true){
+   const {recovery}=await contextFromEvent(project);
+   readOnly=recovery?.priorIssueDate===PRIOR_ISSUE.date&&recovery.dryRun===true;
+   if(!readOnly)throw new Error('Expected bounded prior preview approval.');
+  }
+ }
+ const response=await fetch(`${site}/api/internal/check`,{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify(readOnly?{priorRecovery:true,dryRun:true}:{}),signal:AbortSignal.timeout(30000)});
+ const checked=await response.json();
+ console.log(JSON.stringify(checked));
+ if(!response.ok||(readOnly&&checked.readOnly!==true))throw new Error(`Authenticated connection check failed (${response.status}).`);
  process.exit(0);
 }
 if(ids.length!==1) throw new Error('Exactly one released issue ID is required.');
