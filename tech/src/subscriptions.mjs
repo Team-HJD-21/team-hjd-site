@@ -104,7 +104,7 @@ async function send(env, fetcher, db, {receipt, subscriber, purpose, now, subjec
  if (!current || (bulk && current.status !== 'active') || (recovery && (current.confirmed_at==null || current.confirmed_at>PRIOR_ISSUE.cutoff || current.privacy_consent!==1 || current.email_consent!==1 || current.overseas_consent!==1))) {
   await db.prepare("UPDATE deliveries SET state='cancelled' WHERE receipt=?").bind(receipt).run(); return 'cancelled';
  }
- const message = renderEmail({purpose,subject,text,date,url,unsubscribe,recovery,clock});
+ const message = renderEmail({purpose,subject,text,date,url,unsubscribe});
  const payload = {from:'겜붕이의 노트 <notes@news.teamhjd.com>',reply_to:'support@teamhjd.com',to:[subscriber.email],subject,...message};
  if (unsubscribe && bulk) payload.headers = {'List-Unsubscribe': `<${unsubscribe.replace('/subscription/unsubscribe/', '/api/unsubscribe')}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click'};
  await db.prepare('INSERT OR IGNORE INTO mail_messages(receipt,subject,html,text,created_at) VALUES(?,?,?,?,?)').bind(receipt,subject,redactMailTokens(payload.html),redactMailTokens(payload.text),now).run();
@@ -161,7 +161,7 @@ async function deliverToSubscribers(env, fetcher, pause, {purpose, id, subject, 
  for (const subscriber of results) {
   if(recovery&&!priorApproval(recovery,clock()))return json({[key]:id,...counts,remaining:await remaining(),unresolved:await unresolved()},409);
   const unsubscribe = `${SITE}/subscription/unsubscribe/?token=${subscriber.id}.${await sign(env.TOKEN_SECRET,`unsubscribe:${subscriber.id}`)}`;
-  const state = await send(env,fetcher,db,{receipt:`${prefix}${subscriber.id}`,subscriber,purpose,now,subject,text,date,url,unsubscribe});
+  const state = await send(env,fetcher,db,{receipt:`${prefix}${subscriber.id}`,subscriber,purpose,now,subject,text,date,url,unsubscribe,recovery,clock});
   counts[state]++;
   if ((purpose === 'notice'||recovery) && ['quota','rejected','uncertain'].includes(state)) break;
   if (state === 'queued') await pause(1000);

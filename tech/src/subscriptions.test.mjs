@@ -359,7 +359,11 @@ test('prior issue dry-run preserves original cohort and all receipts; unknown ou
  const invalid=fixture({auth,priorRequest:{...priorRequest,issueId:'wrong'},priorIssue,initialTime:new Date(start*1000).toISOString()});
  assert.equal((await invalid.call('/api/internal/deliver',body,headers)).status,409);assert.equal(invalid.sent.length,0);
  const g=fixture({auth,priorRequest,priorIssue,initialTime:new Date(at*1000).toISOString()});await g.call('/api/subscribe',g.consent);await g.call('/api/confirm',{token:g.token()});g.advance(start-at);
- const clean=await (await g.call('/api/internal/deliver',body,headers)).json();assert.equal(clean.remaining,1);assert.equal(clean.queued,0);assert.equal(g.sent.length,1);
+ for(const [id,confirmed,consent] of [['late',at+1,1],['withdrawn',at,0],['accepted',at,1]])await g.db.prepare('INSERT INTO subscribers(id,email_hash,email,status,consent_version,consent_at,privacy_consent,email_consent,overseas_consent,last_request,confirmed_at,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)').bind(id,'hash-'+id,id+'@example.test','active',CONSENT_VERSION,at,1,consent,1,at,confirmed,at).run();
+ await g.db.prepare("INSERT INTO deliveries VALUES(?,?,?,'queued',?,?)").bind('issue:'+PRIOR_ISSUE.id+':accepted','accepted','issue','mock',at).run();
+ const clean=await (await g.call('/api/internal/deliver',body,headers)).json();assert.equal(clean.remaining,1);assert.equal(clean.queued,0);assert.equal(clean.existingReceipts,1);assert.equal(g.sent.length,1);
+ const near=fixture({auth,priorRequest:{...priorRequest,expiresAt:new Date((start+10)*1000).toISOString()},priorIssue,initialTime:new Date(at*1000).toISOString()});await near.call('/api/subscribe',near.consent);await near.call('/api/confirm',{token:near.token()});near.advance(start-at);
+ assert.equal((await near.call('/api/internal/deliver',{...body,dryRun:false},headers)).status,503);assert.equal(near.sent.length,1);assert.equal((await near.db.prepare("SELECT COUNT(*) AS n FROM deliveries WHERE purpose='issue'").first()).n,0);
  assert.equal((await (await g.call('/api/internal/deliver',{...body,dryRun:false},headers)).json()).queued,1);assert.equal(g.sent.length,2);
  assert.equal((await (await g.call('/api/internal/deliver',{...body,dryRun:false},headers)).json()).queued,0);assert.equal(g.sent.length,2);
  assert.equal((await g.call('/api/internal/deliver',{issueId:PRIOR_ISSUE.id,contentVersion:PRIOR_ISSUE.version},headers)).status,409);
