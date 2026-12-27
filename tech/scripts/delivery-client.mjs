@@ -77,7 +77,11 @@ const COUNT_FIELDS = ['queued', 'duplicate', 'quota', 'rejected', 'uncertain', '
 const ERROR_CODES = new Set([
   'integration_not_configured', 'unauthorized', 'invalid_body', 'invalid_issue',
   'publication_unavailable', 'publication_version_mismatch', 'issue_not_live',
-  'before_release_time', 'service_unavailable', 'not_found', 'notice_unavailable', 'prior_recovery_unavailable'
+  'before_release_time', 'service_unavailable', 'not_found', 'notice_unavailable', 'prior_recovery_unavailable',
+  'prior_approval_fetch_failed', 'prior_approval_http_failed', 'prior_approval_read_failed', 'prior_approval_size_invalid',
+  'prior_approval_utf8_invalid', 'prior_approval_json_invalid', 'prior_approval_validation_failed',
+  'prior_manifest_fetch_failed', 'prior_manifest_http_failed', 'prior_manifest_json_invalid', 'prior_manifest_shape_invalid', 'prior_manifest_issue_mismatch',
+  'prior_capacity_query_failed', 'prior_cohort_query_failed', 'prior_unresolved_query_failed', 'prior_receipt_query_failed'
 ]);
 function safeCounts(result, id, idField) {
   if (!result || result[idField] !== id) throw new Error('Unexpected delivery target ID.');

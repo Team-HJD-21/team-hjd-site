@@ -19,11 +19,12 @@ async function signedToken(overrides={}) {
  const signature=await crypto.subtle.sign('RSASSA-PKCS1-v1_5',keys.privateKey,Buffer.from(`${head}.${body}`));
  return {token:`${head}.${body}.${b64(signature)}`,jwk,now};
 }
-function fixture({provider='ok',auth,initialTime='2026-11-03T03:00:00Z',priorRequest,priorIssue}={}) {
+function fixture({provider='ok',auth,initialTime='2026-11-03T03:00:00Z',priorRequest,priorIssue,priorFault}={}) {
  const db=database(), sent=[];let time=Date.parse(initialTime);
  const env={DB:db,TOKEN_SECRET:'a'.repeat(48),RESEND_API_KEY:'fake-test-only'};
  const fetcher=async(url,options)=>{
   if(url.includes('/.well-known/jwks'))return Response.json({keys:[auth.jwk]});
+  if(priorFault && (url.startsWith('https://raw.githubusercontent.com/Team-HJD-21/team-hjd-site/')||url.endsWith('/publication.json'))){const fault=await priorFault(url);if(fault)return fault;}
   if(url.startsWith('https://raw.githubusercontent.com/Team-HJD-21/team-hjd-site/'))return Response.json(priorRequest);
   if(url.endsWith('/publication.json')&&priorIssue)return Response.json({issues:[priorIssue]});
   if(url.endsWith('/publication.json'))return Response.json({issues:[{id:'note-2026-11-03',date:'2026-11-03',title:'오늘의 글입니다',summary:'게임 개발을 알아볼까요?',url:`${SITE}/2026-11-03/today/`}]});
@@ -368,4 +369,40 @@ test('prior issue dry-run preserves original cohort and all receipts; unknown ou
  assert.equal((await (await g.call('/api/internal/deliver',{...body,dryRun:false},headers)).json()).queued,0);assert.equal(g.sent.length,2);
  assert.equal((await g.call('/api/internal/deliver',{issueId:PRIOR_ISSUE.id,contentVersion:PRIOR_ISSUE.version},headers)).status,409);
  g.advance(3600);assert.notEqual((await g.call('/api/internal/deliver',body,headers)).status,200);assert.equal(g.sent.length,2);
+});
+
+test('authenticated prior preview isolates approval, manifest and aggregate faults without exposing errors or sending',async()=>{
+ const at=PRIOR_ISSUE.cutoff,start=Date.parse('2026-12-27T20:30:00+09:00')/1000;
+ const auth=await signedToken({iat:start,nbf:start-1,exp:start+600,event_name:'push',sha:'b'.repeat(40)});
+ const priorRequest={version:1,requestId:'recovery-20261227-diagnostics',date:PRIOR_ISSUE.approvalDate,priorIssueDate:PRIOR_ISSUE.date,issueId:PRIOR_ISSUE.id,reason:'Test safe stage diagnostics',requestedAt:'2026-12-27T20:20:00+09:00',expiresAt:'2026-12-27T21:00:00+09:00',allowLate:true,dryRun:true,confirm:'publish-and-send-once',expectedBaseSha:'a'.repeat(40)};
+ const priorIssue={id:PRIOR_ISSUE.id,date:PRIOR_ISSUE.date,title:PRIOR_ISSUE.title,summary:PRIOR_ISSUE.summary,url:SITE+'/'+PRIOR_ISSUE.date+'/'+PRIOR_ISSUE.slug+'/',contentVersion:PRIOR_ISSUE.version};
+ const headers={authorization:'Bearer '+auth.token},body={issueId:PRIOR_ISSUE.id,contentVersion:PRIOR_ISSUE.version,priorRecovery:true,dryRun:true};
+ const fail=()=>{throw new Error('private@example.test token body');};
+ const cases=[
+  ['approval',fail,'prior_approval_fetch_failed',503],
+  ['approval',()=>new Response('private@example.test',{status:404}),'prior_approval_http_failed',503],
+  ['approval',()=>({ok:true,arrayBuffer:fail}),'prior_approval_read_failed',503],
+  ['approval',()=>new Response(new Uint8Array(4097)),'prior_approval_size_invalid',409],
+  ['approval',()=>new Response(Uint8Array.of(255)),'prior_approval_utf8_invalid',503],
+  ['approval',()=>new Response('private@example.test'),'prior_approval_json_invalid',503],
+  ['approval',()=>Response.json({...priorRequest,issueId:'wrong'}),'prior_approval_validation_failed',409],
+  ['manifest',fail,'prior_manifest_fetch_failed',503],
+  ['manifest',()=>new Response('',{status:503}),'prior_manifest_http_failed',503],
+  ['manifest',()=>new Response('private@example.test'),'prior_manifest_json_invalid',503],
+  ['manifest',()=>Response.json({issues:{}}),'prior_manifest_shape_invalid',503],
+  ['manifest',()=>Response.json({issues:[]}),'prior_manifest_issue_mismatch',409]
+ ];
+ for(const [where,inject,code,status] of cases){
+  const f=fixture({auth,priorRequest,priorIssue,initialTime:new Date(start*1000).toISOString(),priorFault:url=>(url.includes('raw.githubusercontent.com')?'approval':'manifest')===where?inject():null});
+  const result=await f.call('/api/internal/deliver',body,headers);
+  assert.equal(result.status,status,code);const data=await result.json();assert.equal(data.error,code);assert.ok(!JSON.stringify(data).includes('private@example.test'));assert.equal(f.sent.length,0);
+  assert.equal(f.db.raw.prepare('SELECT COUNT(*) AS n FROM deliveries').get().n,0);
+ }
+ for(const [query,code] of [['SELECT count FROM limits','prior_capacity_query_failed'],['SELECT COUNT(*) AS count FROM subscribers','prior_cohort_query_failed'],["state IN ('quota','rejected','uncertain','pending')",'prior_unresolved_query_failed'],['SELECT COUNT(*) AS count FROM deliveries WHERE purpose=? AND receipt LIKE ?','prior_receipt_query_failed']]){
+  const f=fixture({auth,priorRequest,priorIssue,initialTime:new Date(start*1000).toISOString()});
+  const prepare=f.db.prepare.bind(f.db);f.db.prepare=sql=>(code==='prior_receipt_query_failed'?sql===query:sql.includes(query))?fail():prepare(sql);
+  const result=await f.call('/api/internal/deliver',body,headers);
+  assert.equal(result.status,503,code);const data=await result.json();assert.equal(data.error,code);assert.ok(!JSON.stringify(data).includes('private@example.test'));assert.equal(f.sent.length,0);
+  assert.equal(f.db.raw.prepare('SELECT COUNT(*) AS n FROM deliveries').get().n,0);
+ }
 });
