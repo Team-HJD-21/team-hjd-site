@@ -13,3 +13,18 @@ export const DELAY_NOTICE = Object.freeze({
     'TeamHJD 드림'
   ].join('\n\n')
 });
+
+// Explicit one-time approval; this is not a general-purpose mail interface.
+export const DECEMBER_26_NOTICE = Object.freeze({
+  id: 'publication-delay-2026-12-26-apology',
+  date: '2026-12-27',
+  audienceCutoff: Date.parse('2026-12-26T11:57:00+09:00') / 1000,
+  subject: "[겜붕이의 노트] 12월 26일 발행 장애 안내",
+  url: null,
+  verificationUrls: Object.freeze(['https://tech.teamhjd.com/2026-12-26/shared-flow-field/', 'https://tech.teamhjd.com/2026-12-27/addressables-asset-churn/']),
+  text: "안녕하세요, 겜붕이의 노트를 만드는 TeamHJD입니다.\n\n지난 12월 26일 발행 시스템의 검증 과정에서 오류가 발생하여 노트를 정상적으로 전달해 드리지 못했습니다. 매일 정오의 노트를 기다려 주시는 독자 여러분께 진심으로 사과드립니다.\n\n현재 확인된 오류의 원인을 수정하고 검증 절차를 보완했습니다. 12월 27일 노트는 정상적으로 발행했으며, 26일 노트의 전달 문제도 확인하고 있습니다.\n\n앞으로 더욱 안정적으로 노트를 전달해 드릴 수 있도록 발행 시스템을 개선하겠습니다.\n\n기다려 주셔서 감사합니다.\nTeamHJD 드림"
+});
+
+export function approvedNotice(id) {
+  return [DELAY_NOTICE, DECEMBER_26_NOTICE].find(notice => notice.id === id);
+}
