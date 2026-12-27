@@ -24,7 +24,7 @@ function fixture({provider='ok',auth,initialTime='2026-11-03T03:00:00Z',priorReq
  const env={DB:db,TOKEN_SECRET:'a'.repeat(48),RESEND_API_KEY:'fake-test-only'};
  const fetcher=async(url,options)=>{
   if(url.includes('/.well-known/jwks'))return Response.json({keys:[auth.jwk]});
-  if(priorFault && (url.startsWith('https://raw.githubusercontent.com/Team-HJD-21/team-hjd-site/')||url.endsWith('/publication.json'))){const fault=await priorFault(url);if(fault)return fault;}
+  if(priorFault && (url.startsWith('https://raw.githubusercontent.com/Team-HJD-21/team-hjd-site/')||url.endsWith('/publication.json'))){const fault=await priorFault(url,options);if(fault)return fault;}
   if(url.startsWith('https://raw.githubusercontent.com/Team-HJD-21/team-hjd-site/'))return Response.json(priorRequest);
   if(url.endsWith('/publication.json')&&priorIssue)return Response.json({issues:[priorIssue]});
   if(url.endsWith('/publication.json'))return Response.json({issues:[{id:'note-2026-11-03',date:'2026-11-03',title:'오늘의 글입니다',summary:'게임 개발을 알아볼까요?',url:`${SITE}/2026-11-03/today/`}]});
@@ -381,6 +381,7 @@ test('authenticated prior preview isolates approval, manifest and aggregate faul
  const cases=[
   ['approval',fail,'prior_approval_fetch_failed',503],
   ['approval',()=>new Response('private@example.test',{status:404}),'prior_approval_http_failed',503],
+  ['approval',()=>new Response(null,{status:302,headers:{Location:'https://example.test/approval'}}),'prior_approval_http_failed',503],
   ['approval',()=>({ok:true,arrayBuffer:fail}),'prior_approval_read_failed',503],
   ['approval',()=>new Response(new Uint8Array(4097)),'prior_approval_size_invalid',409],
   ['approval',()=>new Response(Uint8Array.of(255)),'prior_approval_utf8_invalid',503],
@@ -415,7 +416,7 @@ test('bounded prior preview and connection probe never initialize or clean up pr
  const auth=await signedToken({iat:start,nbf:start-1,exp:start+600,event_name:'push',sha:'b'.repeat(40)});
  const priorRequest={version:1,requestId:'recovery-20261227-readonly',date:PRIOR_ISSUE.approvalDate,priorIssueDate:PRIOR_ISSUE.date,issueId:PRIOR_ISSUE.id,reason:'Test read-only incident recovery',requestedAt:'2026-12-27T20:20:00+09:00',expiresAt:'2026-12-27T21:00:00+09:00',allowLate:true,dryRun:true,confirm:'publish-and-send-once',expectedBaseSha:'a'.repeat(40)};
  const priorIssue={id:PRIOR_ISSUE.id,date:PRIOR_ISSUE.date,title:PRIOR_ISSUE.title,summary:PRIOR_ISSUE.summary,url:SITE+'/'+PRIOR_ISSUE.date+'/'+PRIOR_ISSUE.slug+'/',contentVersion:PRIOR_ISSUE.version};
- const f=fixture({auth,priorRequest,priorIssue,initialTime:new Date(at*1000).toISOString()});
+ const f=fixture({auth,priorRequest,priorIssue,initialTime:new Date(at*1000).toISOString(),priorFault:(url,options)=>{if(url.includes('raw.githubusercontent.com')){if(options.redirect==='error')throw new TypeError('Unsupported redirect mode');assert.equal(options.redirect,'manual');assert.equal(url,`https://raw.githubusercontent.com/Team-HJD-21/team-hjd-site/${'b'.repeat(40)}/tech/operations/release-request.json`);}return null;}});
  await f.call('/api/subscribe',f.consent);await f.call('/api/confirm',{token:f.token()});f.advance(start-at);
  await f.db.prepare('INSERT INTO deliveries VALUES(?,?,?,?,?,?)').bind('old-test-receipt','old-test-subscriber','issue','queued','mock',start-31*86400).run();
  await f.db.prepare('INSERT INTO limits VALUES(?,?,?)').bind('expired-test',1,start-1).run();
