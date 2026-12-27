@@ -60,8 +60,8 @@ export function renderEmail({ purpose, subject, text, date, url, unsubscribe }) 
     heading,
     title,
     `${issue ? '이번 노트의 핵심\n' : ''}${text}`,
-    `${purpose === 'manage' ? '구독 해지' : copy.action}: ${url}`,
-    copy.secondaryUrl ? `${copy.secondaryAction}: ${copy.secondaryUrl}` : null,
+    url ? `${purpose === 'manage' ? '구독 해지' : copy.action}: ${url}` : null,
+    url && copy.secondaryUrl ? `${copy.secondaryAction}: ${copy.secondaryUrl}` : null,
     copy.note,
     canUnsubscribeSeparately ? `구독 해지: ${unsubscribe}` : null,
     `구독 관리: ${MANAGE_URL}\n개인정보 안내: ${PRIVACY_URL}\nby TeamHJD`
@@ -107,10 +107,10 @@ export function renderEmail({ purpose, subject, text, date, url, unsubscribe }) 
           <h1 class="headline" style="margin:0 0 22px;color:#16252d;font-size:28px;line-height:1.4;word-break:keep-all;overflow-wrap:anywhere">${esc(title)}</h1>
           ${issue ? '<p class="meta" style="margin:0 0 4px;color:#43554d;font-size:14px;line-height:1.6;font-weight:bold">이번 노트의 핵심</p>' : ''}
           <p class="body-text" style="margin:0 0 22px;color:#24333c;font-size:16px;line-height:1.8;overflow-wrap:anywhere">${mailBody}</p>
-          <table role="presentation" cellspacing="0" cellpadding="0"><tr><td bgcolor="#d9eea6" style="border-radius:8px;mso-padding-alt:12px 18px">
+          ${url ? `<table role="presentation" cellspacing="0" cellpadding="0"><tr><td bgcolor="#d9eea6" style="border-radius:8px;mso-padding-alt:12px 18px">
             <a href="${esc(url)}" style="display:inline-block;padding:12px 18px;mso-padding-alt:0;color:#142015;font-size:16px;line-height:24px;font-weight:bold;text-decoration:none">${copy.action}</a>
-          </td></tr></table>
-          ${copy.secondaryUrl ? `<p style="margin:14px 0 0"><a class="foot-link" href="${copy.secondaryUrl}" style="color:#30443a;text-decoration:underline;font-weight:bold">${copy.secondaryAction}</a></p>` : ''}
+          </td></tr></table>` : ''}
+          ${url && copy.secondaryUrl ? `<p style="margin:14px 0 0"><a class="foot-link" href="${copy.secondaryUrl}" style="color:#30443a;text-decoration:underline;font-weight:bold">${copy.secondaryAction}</a></p>` : ''}
           ${copy.note ? `<p class="note" style="margin:16px 0 0;color:#46564f;font-size:14px;line-height:1.65">${copy.note}</p>` : ''}
         </td></tr>
         <tr><td class="footer" style="padding:18px 4px;color:#46564f;font-size:14px;line-height:1.8">
