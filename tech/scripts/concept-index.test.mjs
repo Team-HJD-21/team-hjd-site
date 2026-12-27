@@ -45,12 +45,49 @@ test('all published archive issues are searchable, in order, with truthful linke
   assert.equal(nodes.get('concept:physics-interpolation').parent, 'family:movement');
   assert.ok(nodes.get('field:physics').issueIds.includes('note-2026-11-06-fixed-step-interpolation'));
   assert.ok(nodes.get('field:game-networking').issueIds.includes('note-2026-11-17-snapshot-interpolation'));
-  assert.deepEqual(nodes.get('family:navigation').issueIds, [
-    'note-2026-11-26-navmesh-funnel-path', 'note-2026-11-19-arrival-steering-braking', 'note-2026-11-07-astar-search-costs'
-  ]);
+  // A production family grows as new articles are published. Its ordered
+  // membership must equal the published issues tagged with its child concepts.
+  const navigationTags = new Set(index.nodes
+    .filter(node => node.parent === 'family:navigation' && node.id.startsWith('concept:'))
+    .map(node => node.id.slice('concept:'.length)));
+  for (const id of ['a-star-search', 'arrival-steering', 'navmesh', 'funnel-algorithm']) {
+    assert.ok(navigationTags.has(id), `missing curated navigation concept: ${id}`);
+  }
+  const expectedNavigation = issues.filter(issue => issue.status === 'published'
+    && issue.tags.some(id => navigationTags.has(id)))
+    .sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id, 'en'))
+    .map(issue => issue.id);
+  assert.deepEqual(nodes.get('family:navigation').issueIds, expectedNavigation);
   assert.ok(nodes.get('family:movement').issueIds.includes('frame-2026-11-02'));
   const unpublished = issues.find(issue => issue.id === 'note-2026-11-29-two-bone-ik-reach' && issue.status !== 'published');
   if (unpublished) assert.ok(index.nodes.every(node => !node.issueIds.includes(unpublished.id)));
+});
+
+test('navigation membership grows with published matching concepts, not scheduled or unrelated issues', () => {
+  const tags = [
+    tag('game-ai', '게임 AI', '분야'), tag('optimization', '최적화', '분야'),
+    tag('a-star-search', 'A*'), tag('arrival-steering', '도착 조향'),
+    tag('navmesh', 'NavMesh'), tag('funnel-algorithm', '퍼널 알고리즘'),
+    tag('flow-field-pathfinding', '흐름장'), tag('waypoint-navigation', '웨이포인트'),
+    tag('memory-management', '메모리 관리'),
+  ];
+  const issues = [
+    issue('astar', '2026-11-07', ['game-ai', 'a-star-search']),
+    issue('arrival', '2026-11-19', ['game-ai', 'arrival-steering']),
+    issue('navmesh', '2026-11-26', ['game-ai', 'navmesh', 'funnel-algorithm']),
+    issue('flow', '2026-12-26', ['game-ai', 'optimization', 'flow-field-pathfinding'], 'scheduled'),
+    issue('waypoint', '2026-12-28', ['game-ai', 'waypoint-navigation'], 'scheduled'),
+    issue('unrelated', '2026-12-27', ['optimization', 'memory-management']),
+  ];
+  const navigation = () => getNodes(buildConceptIndex(issues, tags));
+  assert.deepEqual(navigation().get('family:navigation').issueIds, ['navmesh', 'arrival', 'astar']);
+  assert.ok(!navigation().has('concept:flow-field-pathfinding'));
+  issues[3].status = 'published';
+  assert.equal(navigation().get('concept:flow-field-pathfinding').parent, 'family:navigation');
+  assert.deepEqual(navigation().get('family:navigation').issueIds, ['flow', 'navmesh', 'arrival', 'astar']);
+  issues[4].status = 'published';
+  assert.equal(navigation().get('concept:waypoint-navigation').parent, 'family:navigation');
+  assert.deepEqual(navigation().get('family:navigation').issueIds, ['waypoint', 'flow', 'navmesh', 'arrival', 'astar']);
 });
 
 test('three distinct published siblings create a family even when a future authored term joins it', () => {
