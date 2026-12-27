@@ -167,7 +167,7 @@ async function deliverToSubscribers(env, fetcher, pause, {purpose, id, subject, 
   if (state === 'queued') await pause(1000);
  }
  const failures = await unresolved();
- return json({[key]:id,...counts,remaining:await remaining(),unresolved:failures}, failures ? 503 : 200);
+ return json({[key]:id,...counts,remaining:await remaining(),unresolved:failures}, failures || (recovery && counts.uncertain) ? 503 : 200);
 }
 
 export async function handleSubscription(request, env, {fetcher=fetch, clock=()=>Date.now(), pause=ms=>new Promise(resolve=>setTimeout(resolve,ms))} = {}) {
