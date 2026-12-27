@@ -1,13 +1,14 @@
 {
   "version": 1,
-  "requestId": "daily-20261125-110313-50f9eaad",
-  "date": "2026-11-25",
-  "issueId": "note-2026-11-25-gpu-resource-barriers",
-  "reason": "당일 검증된 원고의 정오 발행 작업을 사전 기동합니다.",
-  "requestedAt": "2026-11-25T11:03:13+09:00",
-  "expiresAt": "2026-11-25T12:03:13+09:00",
-  "allowLate": false,
-  "dryRun": false,
+  "requestId": "recovery-20261227-prior26-preview-202622",
+  "date": "2026-12-27",
+  "priorIssueDate": "2026-12-26",
+  "issueId": "note-2026-12-26-shared-flow-field",
+  "reason": "Operator-approved original December 26 issue recovery; no-send production preview only.",
+  "requestedAt": "2026-12-27T20:26:22+09:00",
+  "expiresAt": "2026-12-27T21:20:00+09:00",
+  "allowLate": true,
+  "dryRun": true,
   "confirm": "publish-and-send-once",
-  "expectedBaseSha": "50f9eaad8cf7b8e8aa6a3bc38809576937718f28"
+  "expectedBaseSha": "2b51e62d29c75afed1f3f72c08d1c01955259550"
 }
