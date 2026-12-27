@@ -133,7 +133,8 @@ export async function deliverBatches(id, {
       if (result.dryRun !== true || counts.queued !== 0 || !Number.isSafeInteger(result.appRemaining) || result.appRemaining < counts.remaining) {
         throw new Error('Invalid notice dry-run result.');
       }
-      return {...counts,dryRun:true,appRemaining:result.appRemaining};
+      if (result.existingReceipts !== undefined && (!Number.isSafeInteger(result.existingReceipts) || result.existingReceipts < 0)) throw new Error('Invalid existing notice receipt count.');
+      return {...counts,dryRun:true,appRemaining:result.appRemaining,...(result.existingReceipts === undefined ? {} : {existingReceipts:result.existingReceipts})};
     }
     if (!counts.remaining) return { [idField]: id, acceptedThisRun, remaining: 0, unresolved: 0 };
   }

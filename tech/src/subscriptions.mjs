@@ -1,7 +1,7 @@
 import {renderEmail} from './email-template.mjs';
 import {monitorSnapshot,encryptMonitorReport,redactMailTokens} from './monitor.mjs';
 import {FEEDBACK_SCHEMA} from './feedback.mjs';
-import {DELAY_NOTICE} from './delay-notice.mjs';
+import {approvedNotice} from './delay-notice.mjs';
 // Cloudflare Pages + private D1. No subscriber data belongs in the static build.
 export const CONSENT_VERSION = '2026-11-03';
 export const SITE = 'https://tech.teamhjd.com';
@@ -148,8 +148,9 @@ async function deliverToSubscribers(env, fetcher, pause, {purpose, id, subject, 
   const usage = await db.prepare('SELECT count FROM limits WHERE bucket=?').bind(`mail:${day}`).first();
   const appRemaining = Math.max(0, DAILY_MAIL_LIMIT - (usage?.count ?? 0));
   const pending = await remaining(), failures = await unresolved();
+  const existingReceipts = (await db.prepare('SELECT COUNT(*) AS count FROM deliveries WHERE purpose=? AND receipt LIKE ?').bind(purpose,`${prefix}%`).first()).count;
   if (dryRun || failures || appRemaining < pending) {
-   return json({[key]:id,...counts,dryRun,appRemaining,remaining:pending,unresolved:failures}, failures || appRemaining < pending ? 503 : 200);
+   return json({[key]:id,...counts,dryRun,appRemaining,existingReceipts,remaining:pending,unresolved:failures}, failures || appRemaining < pending ? 503 : 200);
   }
  }
  const {results} = await db.prepare(`SELECT id,email FROM subscribers WHERE ${eligible} ORDER BY created_at,id LIMIT 6`).bind(cutoff,prefix).all();
@@ -245,8 +246,9 @@ export async function handleSubscription(request, env, {fetcher=fetch, clock=()=
   }
   if(notice) {
    const today = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(now*1000));
-   if (data?.noticeId !== DELAY_NOTICE.id || typeof data.dryRun !== 'boolean' || Object.keys(data).length !== 2 || today !== DELAY_NOTICE.date || now < DELAY_NOTICE.audienceCutoff) return json({error:'notice_unavailable'},409);
-   return await deliverToSubscribers(env,fetcher,pause,{...DELAY_NOTICE,cutoff:DELAY_NOTICE.audienceCutoff,purpose:'notice',now,dryRun:data.dryRun});
+   const selected = approvedNotice(data?.noticeId);
+    if (!selected || typeof data.dryRun !== 'boolean' || Object.keys(data).length !== 2 || today !== selected.date || now < selected.audienceCutoff) return json({error:'notice_unavailable'},409);
+   return await deliverToSubscribers(env,fetcher,pause,{...selected,cutoff:selected.audienceCutoff,purpose:'notice',now,dryRun:data.dryRun});
   }
   if(internal) {
    if(typeof data.issueId!=='string' || !/^[a-z0-9-]{1,80}$/.test(data.issueId)) return json({error:'invalid_issue'},400);

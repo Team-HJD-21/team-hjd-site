@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {handleSubscription,CONSENT_VERSION,SITE,verifyActionsToken} from './subscriptions.mjs';
 import {renderEmail} from './email-template.mjs';
-import {DELAY_NOTICE} from './delay-notice.mjs';
+import {DELAY_NOTICE, DECEMBER_26_NOTICE} from './delay-notice.mjs';
 function database() {
  const raw=new DatabaseSync(':memory:');
  const db={raw,async exec(sql){raw.exec(sql);},async batch(statements){raw.exec('BEGIN');try{const results=[];for(const s of statements)results.push(await s.run());raw.exec('COMMIT');return results;}catch(e){raw.exec('ROLLBACK');throw e;}},prepare(sql){let args=[];const s=raw.prepare(sql);return {bind(...v){args=v;return this;},async run(){return {meta:{changes:Number(s.run(...args).changes)}};},async first(){return s.get(...args)||null;},async all(){return {results:s.all(...args)};}};}};
@@ -293,4 +293,43 @@ test('known boundary: deleting and re-enrolling an address creates a distinct su
  const newToken=f.sent[2].text.match(/confirm\/\?token=([\w-]+)/)[1];await f.call('/api/confirm',{token:newToken});
  assert.notEqual((await f.db.prepare('SELECT id FROM subscribers').first()).id,originalId);
  const result=await (await f.call('/api/internal/deliver',{issueId:'note-2026-11-03'},headers)).json();assert.equal(result.queued,1);
+});
+
+
+test('December 26 apology preserves approved wording, original cutoff, day gate, and receipts', async () => {
+ const notice=DECEMBER_26_NOTICE;
+ assert.equal(notice.subject,"[겜붕이의 노트] 12월 26일 발행 장애 안내");
+ assert.equal(notice.text,"안녕하세요, 겜붕이의 노트를 만드는 TeamHJD입니다.\n\n지난 12월 26일 발행 시스템의 검증 과정에서 오류가 발생하여 노트를 정상적으로 전달해 드리지 못했습니다. 매일 정오의 노트를 기다려 주시는 독자 여러분께 진심으로 사과드립니다.\n\n현재 확인된 오류의 원인을 수정하고 검증 절차를 보완했습니다. 12월 27일 노트는 정상적으로 발행했으며, 26일 노트의 전달 문제도 확인하고 있습니다.\n\n앞으로 더욱 안정적으로 노트를 전달해 드릴 수 있도록 발행 시스템을 개선하겠습니다.\n\n기다려 주셔서 감사합니다.\nTeamHJD 드림");
+ const at=notice.audienceCutoff;
+ assert.equal(at,Date.parse('2026-12-26T11:57:00+09:00')/1000);
+ const start=Date.parse('2026-12-27T19:23:00+09:00')/1000;
+ const auth=await signedToken({iat:start,nbf:start-1,exp:start+600,event_name:'workflow_dispatch'});
+ const f=fixture({auth,initialTime:new Date(at*1000).toISOString()});
+ const headers={authorization:`Bearer ${auth.token}`};
+ const request={noticeId:notice.id,dryRun:true};
+ await f.call('/api/subscribe',f.consent);
+ await f.call('/api/confirm',{token:f.token()});
+ await f.call('/api/subscribe',{...f.consent,email:'late@example.com'});
+ const late=f.sent[1].text.match(/confirm\/\?token=([\w-]+)/)[1];
+ f.advance(1);
+ await f.call('/api/confirm',{token:late});
+ f.advance(start-at-1);
+ const preview=await f.call('/api/internal/deliver-notice',request,headers);
+ assert.equal(preview.status,200);
+ const counts=await preview.json();
+ assert.equal(counts.remaining,1);assert.equal(counts.existingReceipts,0);assert.equal(counts.queued,0);
+ const delivered=await f.call('/api/internal/deliver-notice',{...request,dryRun:false},headers);
+ assert.equal(delivered.status,200);assert.equal((await delivered.json()).queued,1);
+ const mail=f.sent.at(-1);
+ assert.equal(mail.subject,notice.subject);assert.ok(mail.text.includes(notice.text));
+ assert.ok(!mail.text.includes('개념 그래프 둘러보기'));assert.ok(!mail.html.includes('href="null"'));
+ assert.equal(mail.headers['List-Unsubscribe-Post'],'List-Unsubscribe=One-Click');
+ const later=await (await f.call('/api/internal/deliver-notice',request,headers)).json();
+ assert.equal(later.existingReceipts,1);assert.equal(later.remaining,0);
+ const retry=await (await f.call('/api/internal/deliver-notice',{...request,dryRun:false},headers)).json();
+ assert.equal(retry.queued,0);assert.equal(f.sent.length,3);
+ const midnight=Date.parse('2026-12-28T00:00:00+09:00')/1000;
+ const expired=await signedToken({iat:midnight,nbf:midnight-1,exp:midnight+600,event_name:'workflow_dispatch'});
+ const next=fixture({auth:expired,initialTime:new Date(midnight*1000).toISOString()});
+ assert.equal((await next.call('/api/internal/deliver-notice',request,{authorization:`Bearer ${expired.token}`})).status,409);
 });
