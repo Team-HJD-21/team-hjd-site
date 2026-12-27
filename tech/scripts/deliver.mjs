@@ -4,7 +4,7 @@ import { loadContent } from './content.mjs';
 import { publicationVersion } from './publication-version.mjs';
 import { fileURLToPath } from 'node:url';
 import { waitForLiveIssue, deliverBatches } from './delivery-client.mjs';
-import { DELAY_NOTICE } from '../src/delay-notice.mjs';
+import { approvedNotice, DECEMBER_26_NOTICE } from '../src/delay-notice.mjs';
 const site='https://tech.teamhjd.com';
 const ids=(process.env.ISSUE_IDS||'').split(',').filter(Boolean);
 const expectedDate=process.env.ISSUE_DATE;
@@ -16,13 +16,21 @@ async function oidcToken(){
 }
 if (process.argv.includes('--notice')) {
  const {NOTICE_ID, NOTICE_DRY_RUN} = process.env;
- if (NOTICE_ID !== DELAY_NOTICE.id || !['true','false'].includes(NOTICE_DRY_RUN)) throw new Error('Expected the exact service notice and explicit dry-run flag.');
+ const notice = approvedNotice(NOTICE_ID);
+ if (!notice || !['true','false'].includes(NOTICE_DRY_RUN)) throw new Error('Expected the exact service notice and explicit dry-run flag.');
  const dryRun = NOTICE_DRY_RUN === 'true';
- const url = await fetch(DELAY_NOTICE.url,{redirect:'error',signal:AbortSignal.timeout(20000)});
- if (!url.ok) throw new Error('Notice links to an unavailable article.');
+ for (const articleUrl of notice.verificationUrls ?? [notice.url]) {
+ const url = await fetch(articleUrl,{redirect:'error',signal:AbortSignal.timeout(20000)});
+ if (!url.ok || !(url.headers.get('content-type') || '').includes('text/html')) throw new Error('Notice article verification failed.');
  await url.body?.cancel();
+ }
+ if (NOTICE_ID === DECEMBER_26_NOTICE.id && !dryRun) {
+  const preview = await deliverBatches(NOTICE_ID,{expectedDate:notice.date,notice:true,dryRun:true,tokenProvider:oidcToken});
+  console.log(JSON.stringify({stage:'notice_pre_send_check',...preview}));
+  if (preview.existingReceipts !== 0 || preview.remaining === 0) throw new Error('Existing or empty notice audience; operator review required.');
+ }
  const result = await deliverBatches(NOTICE_ID,{
-  expectedDate:DELAY_NOTICE.date,notice:true,dryRun,tokenProvider:oidcToken,
+  expectedDate:notice.date,notice:true,dryRun,tokenProvider:oidcToken,
   onResult:counts=>console.log(JSON.stringify(counts))
  });
  console.log(JSON.stringify({stage:dryRun?'notice_dry_run':'notice_delivery_complete',...result}));
