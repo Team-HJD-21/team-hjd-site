@@ -310,7 +310,7 @@ test('December 26 apology preserves approved wording, original cutoff, day gate,
  await f.call('/api/subscribe',f.consent);
  await f.call('/api/confirm',{token:f.token()});
  await f.call('/api/subscribe',{...f.consent,email:'late@example.com'});
- const late=f.sent[1].text.match(/confirm\\/\\?token=([\\w-]+)/)[1];
+ const late=f.sent[1].text.match(/confirm\/\?token=([\w-]+)/)[1];
  f.advance(1);
  await f.call('/api/confirm',{token:late});
  f.advance(start-at-1);
