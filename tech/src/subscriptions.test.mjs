@@ -341,7 +341,7 @@ test('prior issue dry-run preserves original cohort and all receipts; unknown ou
  const at=PRIOR_ISSUE.cutoff,start=Date.parse('2026-12-27T20:30:00+09:00')/1000;
  const auth=await signedToken({iat:start,nbf:start-1,exp:start+600,event_name:'push',sha:'b'.repeat(40)});
  const priorRequest={...{version:1,requestId:'recovery-20261227-test',date:PRIOR_ISSUE.approvalDate,priorIssueDate:PRIOR_ISSUE.date,issueId:PRIOR_ISSUE.id,reason:'Test approved incident recovery',requestedAt:'2026-12-27T20:20:00+09:00',expiresAt:'2026-12-27T21:00:00+09:00',allowLate:true,dryRun:true,confirm:'publish-and-send-once',expectedBaseSha:'a'.repeat(40)},dryRun:false};
- const priorIssue={id:PRIOR_ISSUE.id,date:PRIOR_ISSUE.date,title:'원래 글',summary:'원래 요약',url:SITE+'/'+PRIOR_ISSUE.date+'/'+PRIOR_ISSUE.slug+'/',contentVersion:PRIOR_ISSUE.version};
+ const priorIssue={id:PRIOR_ISSUE.id,date:PRIOR_ISSUE.date,title:PRIOR_ISSUE.title,summary:PRIOR_ISSUE.summary,url:SITE+'/'+PRIOR_ISSUE.date+'/'+PRIOR_ISSUE.slug+'/',contentVersion:PRIOR_ISSUE.version};
  const f=fixture({auth,priorRequest,priorIssue,initialTime:new Date(at*1000).toISOString()});
  await f.call('/api/subscribe',f.consent);await f.call('/api/confirm',{token:f.token()});
  for(const [id,confirmed,consent] of [['late',at+1,1],['withdrawn',at,0],['accepted',at,1],['pending-receipt',at,1]])await f.db.prepare('INSERT INTO subscribers(id,email_hash,email,status,consent_version,consent_at,privacy_consent,email_consent,overseas_consent,last_request,confirmed_at,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)').bind(id,'hash-'+id,id+'@example.test','active',CONSENT_VERSION,at,1,consent,1,at,confirmed,at).run();
@@ -351,6 +351,13 @@ test('prior issue dry-run preserves original cohort and all receipts; unknown ou
  const headers={authorization:'Bearer '+auth.token},body={issueId:PRIOR_ISSUE.id,contentVersion:PRIOR_ISSUE.version,priorRecovery:true,dryRun:true};
  const preview=await f.call('/api/internal/deliver',body,headers);assert.equal(preview.status,503);const counts=await preview.json();assert.equal(counts.remaining,1);assert.equal(counts.unresolved,1);assert.equal(counts.existingReceipts,2);assert.equal(f.sent.length,1);
  assert.equal((await f.call('/api/internal/deliver',{...body,dryRun:false},headers)).status,503);assert.equal(f.sent.length,1);
+ const wrongEvent=await signedToken({iat:start,nbf:start-1,exp:start+600,event_name:'workflow_run',sha:'b'.repeat(40)});
+ const wrong=fixture({auth:wrongEvent,priorRequest,priorIssue,initialTime:new Date(start*1000).toISOString()});
+ assert.equal((await wrong.call('/api/internal/deliver',body,{authorization:'Bearer '+wrongEvent.token})).status,409);assert.equal(wrong.sent.length,0);
+ // The push exception must never confer service-notice dispatch authority.
+ assert.equal((await f.call('/api/internal/deliver-notice',{noticeId:DECEMBER_26_NOTICE.id,dryRun:true},headers)).status,401);
+ const invalid=fixture({auth,priorRequest:{...priorRequest,issueId:'wrong'},priorIssue,initialTime:new Date(start*1000).toISOString()});
+ assert.equal((await invalid.call('/api/internal/deliver',body,headers)).status,409);assert.equal(invalid.sent.length,0);
  const g=fixture({auth,priorRequest,priorIssue,initialTime:new Date(at*1000).toISOString()});await g.call('/api/subscribe',g.consent);await g.call('/api/confirm',{token:g.token()});g.advance(start-at);
  const clean=await (await g.call('/api/internal/deliver',body,headers)).json();assert.equal(clean.remaining,1);assert.equal(clean.queued,0);assert.equal(g.sent.length,1);
  assert.equal((await (await g.call('/api/internal/deliver',{...body,dryRun:false},headers)).json()).queued,1);assert.equal(g.sent.length,2);

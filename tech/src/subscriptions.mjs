@@ -90,24 +90,27 @@ function normalizeEmail(value) {
  const email = value.trim().toLowerCase();
  return email.length <= 254 && /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\.[a-z]{2,63}$/.test(email) && !email.includes('..') ? email : null;
 }
-async function send(env, fetcher, db, {receipt, subscriber, purpose, now, subject, text, date, url, unsubscribe}) {
+async function send(env, fetcher, db, {receipt, subscriber, purpose, now, subject, text, date, url, unsubscribe, recovery = null, clock = Date.now}) {
  // An uncertain provider response is never retried automatically with a new receipt.
+ if(recovery&&(!priorApproval(recovery,clock())||Date.parse(recovery.expiresAt)-clock()<20000))return 'uncertain';
  const reserved = await db.prepare('INSERT OR IGNORE INTO deliveries(receipt,subscriber_id,purpose,state,created_at) VALUES(?,?,?,\'pending\',?)').bind(receipt,subscriber.id,purpose,now).run();
  if (!reserved.meta.changes) return 'duplicate';
  const day = new Date(now*1000).toISOString().slice(0,10);
  if (!await limited(db, `mail:${day}`, DAILY_MAIL_LIMIT, now+2*86400)) {
   await db.prepare("UPDATE deliveries SET state='quota' WHERE receipt=?").bind(receipt).run(); return 'quota';
  }
- const current = await db.prepare('SELECT status FROM subscribers WHERE id=?').bind(subscriber.id).first();
+ const current = await db.prepare('SELECT status,confirmed_at,privacy_consent,email_consent,overseas_consent FROM subscribers WHERE id=?').bind(subscriber.id).first();
  const bulk = purpose === 'issue' || purpose === 'notice';
- if (!current || (bulk && current.status !== 'active')) {
+ if (!current || (bulk && current.status !== 'active') || (recovery && (current.confirmed_at==null || current.confirmed_at>PRIOR_ISSUE.cutoff || current.privacy_consent!==1 || current.email_consent!==1 || current.overseas_consent!==1))) {
   await db.prepare("UPDATE deliveries SET state='cancelled' WHERE receipt=?").bind(receipt).run(); return 'cancelled';
  }
- const message = renderEmail({purpose,subject,text,date,url,unsubscribe});
+ const message = renderEmail({purpose,subject,text,date,url,unsubscribe,recovery,clock});
  const payload = {from:'겜붕이의 노트 <notes@news.teamhjd.com>',reply_to:'support@teamhjd.com',to:[subscriber.email],subject,...message};
  if (unsubscribe && bulk) payload.headers = {'List-Unsubscribe': `<${unsubscribe.replace('/subscription/unsubscribe/', '/api/unsubscribe')}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click'};
  await db.prepare('INSERT OR IGNORE INTO mail_messages(receipt,subject,html,text,created_at) VALUES(?,?,?,?,?)').bind(receipt,subject,redactMailTokens(payload.html),redactMailTokens(payload.text),now).run();
  try {
+  // A reserved pending receipt is deliberately preserved if the approval expires before the provider call.
+  if(recovery&&(!priorApproval(recovery,clock())||Date.parse(recovery.expiresAt)-clock()<20000))return 'uncertain';
   const response = await fetcher('https://api.resend.com/emails', {method:'POST',headers:{Authorization:`Bearer ${env.RESEND_API_KEY}`,'Content-Type':'application/json','Idempotency-Key':receipt},body:JSON.stringify(payload),signal:AbortSignal.timeout(15000)});
   if (!response.ok) {
    await db.prepare("UPDATE deliveries SET state='rejected' WHERE receipt=?").bind(receipt).run(); return 'rejected';
@@ -274,7 +277,7 @@ export async function handleSubscription(request, env, {fetcher=fetch, clock=()=
    const issueDate=recovery?PRIOR_ISSUE.date:today;
    const matches=manifest.issues?.filter(i=>i.id===data.issueId&&i.date===issueDate)||[];
    const issue=matches.length===1?matches[0]:undefined;
-   if(recovery&&issue?.url!==`${SITE}/${PRIOR_ISSUE.date}/${PRIOR_ISSUE.slug}/`)return json({error:'prior_recovery_unavailable'},409);
+   if(recovery&&(issue?.url!==`${SITE}/${PRIOR_ISSUE.date}/${PRIOR_ISSUE.slug}/`||issue?.title!==PRIOR_ISSUE.title||issue?.summary!==PRIOR_ISSUE.summary))return json({error:'prior_recovery_unavailable'},409);
    if(data.contentVersion!==undefined&&(!/^[a-f0-9]{64}$/.test(data.contentVersion)||issue?.contentVersion!==data.contentVersion))return json({error:'publication_version_mismatch'},409);
    if(!issue || typeof issue.title!=='string' || typeof issue.summary!=='string' || typeof issue.url!=='string' || !issue.url.startsWith(`${SITE}/${issueDate}/`) || !/^\/[0-9]{4}-[0-9]{2}-[0-9]{2}\/[a-z0-9-]+\/$/.test(new URL(issue.url).pathname) || new URL(issue.url).origin!==SITE) return json({error:'issue_not_live'},409);
    const releaseClock=Object.fromEntries(new Intl.DateTimeFormat('en',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(now*1000)).map(({type,value})=>[type,value]));

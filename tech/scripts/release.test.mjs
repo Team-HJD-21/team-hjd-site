@@ -241,3 +241,10 @@ test('incident recovery selects only the exact original published prior issue',(
  assert.throws(()=>planRelease([{...item,status:'scheduled'}],now,{recovery:request}));
  assert.throws(()=>validateRecovery(request,new Date('2026-12-28T00:00:00+09:00')));
 });
+
+test('pinned incident version equals the actual original article and assets',async()=>{
+ const {loadContent}=await import('./content.mjs');const {publicationVersion}=await import('./publication-version.mjs');const {fileURLToPath}=await import('node:url');
+ const project=fileURLToPath(new URL('../',import.meta.url));const {allIssues,documents}=await loadContent(project,{today:PRIOR_ISSUE.approvalDate});
+ const source=allIssues.find(i=>i.id===PRIOR_ISSUE.id);assert.equal(source.title,PRIOR_ISSUE.title);assert.equal(source.summary,PRIOR_ISSUE.summary);
+ assert.equal(await publicationVersion(project,source,documents.get(source.id)),PRIOR_ISSUE.version);
+});
