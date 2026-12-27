@@ -285,7 +285,9 @@ export async function handleSubscription(request, env, {fetcher=fetch, clock=()=
     const claims=JSON.parse(new TextDecoder().decode(unb64(token.split('.')[1])));
     if(claims.event_name!=='push'||typeof claims.sha!=='string'||!/^[a-f0-9]{40}$/.test(claims.sha))return json({error:'prior_recovery_unavailable'},409);
     priorStage='prior_approval_fetch_failed';
-    const approval=await fetcher(`https://raw.githubusercontent.com/Team-HJD-21/team-hjd-site/${claims.sha}/tech/operations/release-request.json`,{redirect:'error',signal:AbortSignal.timeout(10000)});
+    const approval=await fetcher(`https://raw.githubusercontent.com/Team-HJD-21/team-hjd-site/${claims.sha}/tech/operations/release-request.json`,{redirect:'manual',signal:AbortSignal.timeout(10000)});
+    // Older Workers runtimes reject redirect:'error' before any network request.
+    // Manual mode plus a strict non-2xx rejection preserves the no-redirect boundary.
     if(!approval.ok)return json({error:'prior_approval_http_failed'},503);
     priorStage='prior_approval_read_failed';
     const bytes=await approval.arrayBuffer();if(bytes.byteLength>4096)return json({error:'prior_approval_size_invalid'},409);
