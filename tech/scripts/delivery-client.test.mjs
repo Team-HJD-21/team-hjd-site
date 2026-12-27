@@ -200,3 +200,12 @@ test('missing token or a changed date prevents a delivery POST', async () => {
   await assert.rejects(deliverBatches(scheduled.id, { ...deliveryOptions, fetcher, expectedDate: '2026-11-04' }), /date changed/);
   assert.equal(calls, 0);
 });
+
+import {PRIOR_ISSUE} from '../src/prior-issue-recovery.mjs';
+test('prior delivery preview is no-send and expiry prevents a POST',async()=>{
+ const now=Date.parse('2026-12-27T20:30:00+09:00'), recovery={version:1,requestId:'recovery-20261227-test',date:PRIOR_ISSUE.approvalDate,priorIssueDate:PRIOR_ISSUE.date,issueId:PRIOR_ISSUE.id,reason:'Test approved incident recovery',requestedAt:'2026-12-27T20:20:00+09:00',expiresAt:'2026-12-27T21:00:00+09:00',allowLate:true,dryRun:true,confirm:'publish-and-send-once',expectedBaseSha:'a'.repeat(40)};
+ let calls=0;const options={expectedDate:PRIOR_ISSUE.date,contentVersion:PRIOR_ISSUE.version,recovery,dryRun:true,clock:()=>now,tokenProvider:async()=> 'test',fetcher:async(url,opts)=>{calls++;assert.deepEqual(JSON.parse(opts.body),{issueId:PRIOR_ISSUE.id,contentVersion:PRIOR_ISSUE.version,priorRecovery:true,dryRun:true});return Response.json({...counts({queued:0,remaining:1}),issueId:PRIOR_ISSUE.id,dryRun:true,appRemaining:10,existingReceipts:0})}};
+ assert.equal((await deliverBatches(PRIOR_ISSUE.id,options)).remaining,1);
+ await assert.rejects(deliverBatches(PRIOR_ISSUE.id,{...options,clock:()=>Date.parse(recovery.expiresAt)}));
+ await assert.rejects(deliverBatches(PRIOR_ISSUE.id,{...options,dryRun:false}));assert.equal(calls,1);
+});

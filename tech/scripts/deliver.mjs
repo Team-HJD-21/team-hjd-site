@@ -4,6 +4,8 @@ import { loadContent } from './content.mjs';
 import { publicationVersion } from './publication-version.mjs';
 import { fileURLToPath } from 'node:url';
 import { waitForLiveIssue, deliverBatches } from './delivery-client.mjs';
+import { contextFromEvent } from './release.mjs';
+import { PRIOR_ISSUE } from '../src/prior-issue-recovery.mjs';
 import { approvedNotice, DECEMBER_26_NOTICE } from '../src/delay-notice.mjs';
 const site='https://tech.teamhjd.com';
 const ids=(process.env.ISSUE_IDS||'').split(',').filter(Boolean);
@@ -51,12 +53,17 @@ if(process.argv.includes('--check')){
 if(ids.length!==1) throw new Error('Exactly one released issue ID is required.');
 const project=fileURLToPath(new URL('../',import.meta.url));
 const {allIssues,documents}=await loadContent(project);
+const recovery=expectedDate===PRIOR_ISSUE.date&&process.env.GITHUB_EVENT_NAME==='push'?(await contextFromEvent(project)).recovery:null;
+if(recovery&&!recovery.priorIssueDate)throw new Error('Explicit prior recovery required.');
+const priorDryRun=process.argv.includes('--prior-dry-run');
+if(priorDryRun&&!recovery?.dryRun)throw new Error('Expected exact dry-run recovery.');
+if(recovery?.dryRun&&!priorDryRun&&!process.argv.includes('--verify-web'))throw new Error('Dry-run cannot send.');
 for(const issueId of ids){
  const source=allIssues.find(issue=>issue.id===issueId && issue.date===expectedDate && issue.status==='published');
  if(!source)throw new Error('The delivery target must be the validated published issue for the release date.');
  const contentVersion=await publicationVersion(project,source,documents.get(source.id));
  const issue=await waitForLiveIssue(issueId,{
-  expectedDate,expectedArticleUrl:`${site}/${source.date}/${source.slug}/`,expectedTitle:source.title,expectedVersion:contentVersion,
+  expectedDate,expectedArticleUrl:`${site}/${source.date}/${source.slug}/`,expectedTitle:source.title,expectedVersion:contentVersion,recovery,
   onProgress:result=>console.log(JSON.stringify(result))
  });
  console.log(JSON.stringify({stage:'web_publication_verified',issueId,url:issue.url}));
@@ -64,11 +71,17 @@ for(const issueId of ids){
   if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, `## 웹 공개 확인\n\n${issueId}\n${issue.url}\n`);
   continue;
  }
+ if(recovery&&!priorDryRun){
+  const preview=await deliverBatches(issueId,{expectedDate,contentVersion,tokenProvider:oidcToken,recovery,dryRun:true});
+  console.log(JSON.stringify({stage:'prior_recovery_pre_send_check',...preview}));
+  if(preview.remaining===0||!Number.isSafeInteger(preview.existingReceipts))throw new Error('Empty or unverified prior audience; operator review required.');
+ }
  const result=await deliverBatches(issueId,{
-  expectedDate,contentVersion,tokenProvider:oidcToken,
+  expectedDate,contentVersion,tokenProvider:oidcToken,recovery,dryRun:priorDryRun,
   onResult:counts=>console.log(JSON.stringify(counts))
  });
- console.log(JSON.stringify({stage:'delivery_processing_complete',...result}));
+ console.log(JSON.stringify({stage:priorDryRun?'prior_recovery_dry_run':'delivery_processing_complete',...result}));
+ if(priorDryRun)continue;
  if(process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY,
   `## 메일 발송 처리\n\n호: ${issueId}\n\n이번 실행 API 수락: ${result.acceptedThisRun}건 / 미시도: 0건 / 미해결: 0건\n\nAPI 수락은 받은편지함 도착과 다릅니다. 0건이면 기존 실행 기록 또는 수신 대상 유무를 함께 확인하세요.\n`);
 }

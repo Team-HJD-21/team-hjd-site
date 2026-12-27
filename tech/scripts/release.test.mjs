@@ -231,3 +231,13 @@ test('recovery crossing Seoul midnight is rejected without changing the issue da
   await assert.rejects(release({ project: f.project, now: new Date('2026-11-03T15:00:00Z'), recovery: approval(), write: true }), /current Seoul date/);
   assert.deepEqual(await readFile(f.path), before);
 });
+
+import {PRIOR_ISSUE} from '../src/prior-issue-recovery.mjs';
+test('incident recovery selects only the exact original published prior issue',()=>{
+ const now=new Date('2026-12-27T20:30:00+09:00'), request={version:1,requestId:'recovery-20261227-test',date:PRIOR_ISSUE.approvalDate,priorIssueDate:PRIOR_ISSUE.date,issueId:PRIOR_ISSUE.id,reason:'Test approved incident recovery',requestedAt:'2026-12-27T20:20:00+09:00',expiresAt:'2026-12-27T21:00:00+09:00',allowLate:true,dryRun:true,confirm:'publish-and-send-once',expectedBaseSha:'a'.repeat(40)};
+ const item={id:PRIOR_ISSUE.id,date:PRIOR_ISSUE.date,slug:PRIOR_ISSUE.slug,status:'published',publishAt:'2026-12-26T11:57:00+09:00'};
+ assert.deepEqual(planRelease([item,{...scheduled,date:request.date,status:'published'}],now,{recovery:validateRecoveryPush(pushContext(request),now)}).ids,[item.id]);
+ for(const changes of [{issueId:scheduled.id},{priorIssueDate:'2026-12-25'},{expiresAt:'2026-12-27T20:30:00+09:00'},{allowLate:false}])assert.throws(()=>validateRecovery({...request,...changes},now));
+ assert.throws(()=>planRelease([{...item,status:'scheduled'}],now,{recovery:request}));
+ assert.throws(()=>validateRecovery(request,new Date('2026-12-28T00:00:00+09:00')));
+});

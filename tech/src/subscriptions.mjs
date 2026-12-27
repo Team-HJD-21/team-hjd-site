@@ -2,6 +2,7 @@ import {renderEmail} from './email-template.mjs';
 import {monitorSnapshot,encryptMonitorReport,redactMailTokens} from './monitor.mjs';
 import {FEEDBACK_SCHEMA} from './feedback.mjs';
 import {approvedNotice} from './delay-notice.mjs';
+import {PRIOR_ISSUE,priorApproval} from './prior-issue-recovery.mjs';
 // Cloudflare Pages + private D1. No subscriber data belongs in the static build.
 export const CONSENT_VERSION = '2026-11-03';
 export const SITE = 'https://tech.teamhjd.com';
@@ -135,7 +136,7 @@ export async function verifyActionsToken(token, fetcher = fetch, now = Date.now(
  } catch {return false;}
 }
 
-async function deliverToSubscribers(env, fetcher, pause, {purpose, id, subject, text, date, url, cutoff, now, dryRun = false}) {
+async function deliverToSubscribers(env, fetcher, pause, {purpose, id, subject, text, date, url, cutoff, now, dryRun = false, recovery = null, clock = Date.now}) {
  const db = env.DB;
  const prefix = `${purpose}:${id}:`;
  const key = purpose === 'notice' ? 'noticeId' : 'issueId';
@@ -143,7 +144,7 @@ async function deliverToSubscribers(env, fetcher, pause, {purpose, id, subject, 
  const counts = {queued:0,duplicate:0,quota:0,rejected:0,uncertain:0,cancelled:0};
  const remaining = async () => (await db.prepare(`SELECT COUNT(*) AS count FROM subscribers WHERE ${eligible}`).bind(cutoff,prefix).first()).count;
  const unresolved = async () => (await db.prepare("SELECT COUNT(*) AS count FROM deliveries WHERE purpose=? AND receipt LIKE ? AND state IN ('quota','rejected','uncertain','pending')").bind(purpose,`${prefix}%`).first()).count;
- if (purpose === 'notice') {
+ if (purpose === 'notice' || recovery) {
   const day = new Date(now*1000).toISOString().slice(0,10);
   const usage = await db.prepare('SELECT count FROM limits WHERE bucket=?').bind(`mail:${day}`).first();
   const appRemaining = Math.max(0, DAILY_MAIL_LIMIT - (usage?.count ?? 0));
@@ -155,10 +156,11 @@ async function deliverToSubscribers(env, fetcher, pause, {purpose, id, subject, 
  }
  const {results} = await db.prepare(`SELECT id,email FROM subscribers WHERE ${eligible} ORDER BY created_at,id LIMIT 6`).bind(cutoff,prefix).all();
  for (const subscriber of results) {
+  if(recovery&&!priorApproval(recovery,clock()))return json({[key]:id,...counts,remaining:await remaining(),unresolved:await unresolved()},409);
   const unsubscribe = `${SITE}/subscription/unsubscribe/?token=${subscriber.id}.${await sign(env.TOKEN_SECRET,`unsubscribe:${subscriber.id}`)}`;
   const state = await send(env,fetcher,db,{receipt:`${prefix}${subscriber.id}`,subscriber,purpose,now,subject,text,date,url,unsubscribe});
   counts[state]++;
-  if (purpose === 'notice' && ['quota','rejected','uncertain'].includes(state)) break;
+  if ((purpose === 'notice'||recovery) && ['quota','rejected','uncertain'].includes(state)) break;
   if (state === 'queued') await pause(1000);
  }
  const failures = await unresolved();
@@ -251,17 +253,33 @@ export async function handleSubscription(request, env, {fetcher=fetch, clock=()=
    return await deliverToSubscribers(env,fetcher,pause,{...selected,cutoff:selected.audienceCutoff,purpose:'notice',now,dryRun:data.dryRun});
   }
   if(internal) {
+   let recovery=null;
+   if(data.priorRecovery!==undefined||data.dryRun!==undefined){
+    if(path!=='/api/internal/deliver'||data.priorRecovery!==true||typeof data.dryRun!=='boolean'||Object.keys(data).length!==4||data.issueId!==PRIOR_ISSUE.id||data.contentVersion!==PRIOR_ISSUE.version)return json({error:'prior_recovery_unavailable'},409);
+    // The existing signed token was verified above. Bind this exception to its immutable push SHA, not a client-supplied approval.
+    const token=(request.headers.get('authorization')||'').replace(/^Bearer /,'');
+    const claims=JSON.parse(new TextDecoder().decode(unb64(token.split('.')[1])));
+    if(claims.event_name!=='push'||typeof claims.sha!=='string'||!/^[a-f0-9]{40}$/.test(claims.sha))return json({error:'prior_recovery_unavailable'},409);
+    const approval=await fetcher(`https://raw.githubusercontent.com/Team-HJD-21/team-hjd-site/${claims.sha}/tech/operations/release-request.json`,{redirect:'error',signal:AbortSignal.timeout(10000)});
+    if(!approval.ok)return json({error:'prior_recovery_unavailable'},409);
+    const raw=await approval.text();if(encoder.encode(raw).length>4096)return json({error:'prior_recovery_unavailable'},409);
+    recovery=JSON.parse(raw);
+    if(!priorApproval(recovery,clock())||(!data.dryRun&&recovery.dryRun))return json({error:'prior_recovery_unavailable'},409);
+   }
    if(typeof data.issueId!=='string' || !/^[a-z0-9-]{1,80}$/.test(data.issueId)) return json({error:'invalid_issue'},400);
    const response=await fetcher(`${SITE}/publication.json`,{headers:{'Cache-Control':'no-cache'},signal:AbortSignal.timeout(10000)});
    if(!response.ok) return json({error:'publication_unavailable'},503);
    const manifest=await response.json();
    const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(now*1000));
-   const issue=manifest.issues?.find(i=>i.id===data.issueId && i.date===today);
+   const issueDate=recovery?PRIOR_ISSUE.date:today;
+   const matches=manifest.issues?.filter(i=>i.id===data.issueId&&i.date===issueDate)||[];
+   const issue=matches.length===1?matches[0]:undefined;
+   if(recovery&&issue?.url!==`${SITE}/${PRIOR_ISSUE.date}/${PRIOR_ISSUE.slug}/`)return json({error:'prior_recovery_unavailable'},409);
    if(data.contentVersion!==undefined&&(!/^[a-f0-9]{64}$/.test(data.contentVersion)||issue?.contentVersion!==data.contentVersion))return json({error:'publication_version_mismatch'},409);
-   if(!issue || typeof issue.title!=='string' || typeof issue.summary!=='string' || typeof issue.url!=='string' || !issue.url.startsWith(`${SITE}/${today}/`) || !/^\/[0-9]{4}-[0-9]{2}-[0-9]{2}\/[a-z0-9-]+\/$/.test(new URL(issue.url).pathname) || new URL(issue.url).origin!==SITE) return json({error:'issue_not_live'},409);
+   if(!issue || typeof issue.title!=='string' || typeof issue.summary!=='string' || typeof issue.url!=='string' || !issue.url.startsWith(`${SITE}/${issueDate}/`) || !/^\/[0-9]{4}-[0-9]{2}-[0-9]{2}\/[a-z0-9-]+\/$/.test(new URL(issue.url).pathname) || new URL(issue.url).origin!==SITE) return json({error:'issue_not_live'},409);
    const releaseClock=Object.fromEntries(new Intl.DateTimeFormat('en',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(now*1000)).map(({type,value})=>[type,value]));
    if(Number(releaseClock.hour)*60+Number(releaseClock.minute)<11*60+57) return json({error:'before_release_time'},409);
-   return await deliverToSubscribers(env,fetcher,pause,{id:issue.id,purpose:'issue',now,cutoff:now,subject:issue.title.slice(0,180),text:issue.summary.slice(0,4000),date:issue.date,url:issue.url});
+   return await deliverToSubscribers(env,fetcher,pause,{id:issue.id,purpose:'issue',now,cutoff:recovery?PRIOR_ISSUE.cutoff:now,recovery,clock,dryRun:recovery?data.dryRun:false,subject:issue.title.slice(0,180),text:issue.summary.slice(0,4000),date:issue.date,url:issue.url});
   }
   return json({error:'not_found'},404);
  } catch {return json({error:'service_unavailable',message:'잠시 후 다시 시도해 주세요.'},503);}

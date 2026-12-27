@@ -1,5 +1,6 @@
 // Read-only deployment polling may retry. A delivery POST with an uncertain
 // result never retries here; the existing D1 receipts remain the authority.
+import {PRIOR_ISSUE,priorApproval} from '../src/prior-issue-recovery.mjs';
 export const SITE = 'https://tech.teamhjd.com';
 const sleep = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));
 const dateInSeoul = milliseconds => new Intl.DateTimeFormat('en-CA', {
@@ -15,16 +16,17 @@ function checkIssueId(issueId) {
 /** Wait for the exact live manifest entry AND its dated article, with a deadline. */
 export async function waitForLiveIssue(issueId, {
   expectedDate, expectedArticleUrl, expectedTitle, expectedVersion, fetcher = fetch, clock = Date.now, pause = sleep,
-  maxWaitMs = 360000, pollMs = 10000, onProgress = () => {}
+  maxWaitMs = 360000, pollMs = 10000, onProgress = () => {}, recovery = null
 } = {}) {
   checkIssueId(issueId);
   const today = dateInSeoul(clock());
-  if (expectedDate !== today) throw new Error('Release date is not today in Asia/Seoul. No email sent.');
+  const validDate=()=>recovery?priorApproval(recovery,clock())&&issueId===PRIOR_ISSUE.id&&expectedDate===PRIOR_ISSUE.date&&expectedVersion===PRIOR_ISSUE.version:dateInSeoul(clock())===expectedDate;
+  if (!validDate()) throw new Error('Release date is not today in Asia/Seoul. No email sent.');
   if (!Number.isSafeInteger(maxWaitMs) || maxWaitMs < 1 || maxWaitMs > 360000 ||
       !Number.isSafeInteger(pollMs) || pollMs < 1) throw new Error('Invalid deployment wait limits.');
   const deadline = clock() + maxWaitMs; let getRequests = 0;
   for (let attempt = 1; getRequests < 60 && clock() < deadline; attempt++) {
-    if (dateInSeoul(clock()) !== expectedDate) throw new Error('The Seoul date changed while waiting. No email sent.');
+    if (!validDate()) throw new Error('The Seoul date changed while waiting. No email sent.');
     try {
       getRequests++;
       const response = await fetcher(`${SITE}/publication.json?release=${clock()}`, {
@@ -56,7 +58,7 @@ export async function waitForLiveIssue(issueId, {
           let ready = article.ok && (article.headers.get('content-type') || '').includes('text/html');
           if(ready&&expectedVersion)ready=(await article.text()).includes(`<meta name="note-content-version" content="${expectedVersion}">`);
           else await article.body?.cancel();
-          if (ready && clock() < deadline && dateInSeoul(clock()) === expectedDate) return issue;
+          if (ready && clock() < deadline && validDate()) return issue;
         }
       } else {
         await response.body?.cancel();
@@ -75,7 +77,7 @@ const COUNT_FIELDS = ['queued', 'duplicate', 'quota', 'rejected', 'uncertain', '
 const ERROR_CODES = new Set([
   'integration_not_configured', 'unauthorized', 'invalid_body', 'invalid_issue',
   'publication_unavailable', 'publication_version_mismatch', 'issue_not_live',
-  'before_release_time', 'service_unavailable', 'not_found', 'notice_unavailable'
+  'before_release_time', 'service_unavailable', 'not_found', 'notice_unavailable', 'prior_recovery_unavailable'
 ]);
 function safeCounts(result, id, idField) {
   if (!result || result[idField] !== id) throw new Error('Unexpected delivery target ID.');
@@ -90,20 +92,22 @@ function safeCounts(result, id, idField) {
 /** This does not receive recipients or mail contents and never resets receipts. */
 export async function deliverBatches(id, {
   tokenProvider, fetcher = fetch, maxBatches = 16, onResult = () => {},
-  expectedDate, contentVersion, clock = Date.now, notice = false, dryRun = false
+  expectedDate, contentVersion, clock = Date.now, notice = false, dryRun = false, recovery = null
 } = {}) {
   checkIssueId(id);
   if (typeof tokenProvider !== 'function' || !Number.isSafeInteger(maxBatches) || maxBatches < 1 || maxBatches > 16) {
     throw new Error('Invalid delivery configuration.');
   }
-  if (dryRun && !notice) throw new Error('Use the release dry run for regular issues.');
+  if(recovery&&(notice||id!==PRIOR_ISSUE.id||expectedDate!==PRIOR_ISSUE.date||contentVersion!==PRIOR_ISSUE.version||(!dryRun&&recovery.dryRun)))throw new Error('Invalid prior recovery target.');
+  if (dryRun && !notice && !recovery) throw new Error('Use the release dry run for regular issues.');
   const idField = notice ? 'noticeId' : 'issueId';
   const path = notice ? '/api/internal/deliver-notice' : '/api/internal/deliver';
-  const payload = notice ? {noticeId:id,dryRun} : {issueId:id,...(contentVersion?{contentVersion}:{})};
+  const payload = notice ? {noticeId:id,dryRun} : {issueId:id,...(contentVersion?{contentVersion}:{}),...(recovery?{priorRecovery:true,dryRun}:{})};
   let acceptedThisRun = 0;
   for (let batch = 0; batch < maxBatches; batch++) {
-    if (expectedDate !== dateInSeoul(clock())) throw new Error('The Seoul date changed. No further batches sent.');
+    if (recovery ? !priorApproval(recovery,clock()) : expectedDate !== dateInSeoul(clock())) throw new Error('The Seoul date changed. No further batches sent.');
     const token = await tokenProvider();
+    if(recovery&&!priorApproval(recovery,clock()))throw new Error('Prior approval expired before POST.');
     if (typeof token !== 'string' || !token) throw new Error('Missing OIDC token.');
     let response, result;
     try {

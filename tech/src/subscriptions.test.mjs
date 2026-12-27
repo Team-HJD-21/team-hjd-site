@@ -19,11 +19,13 @@ async function signedToken(overrides={}) {
  const signature=await crypto.subtle.sign('RSASSA-PKCS1-v1_5',keys.privateKey,Buffer.from(`${head}.${body}`));
  return {token:`${head}.${body}.${b64(signature)}`,jwk,now};
 }
-function fixture({provider='ok',auth,initialTime='2026-11-03T03:00:00Z'}={}) {
+function fixture({provider='ok',auth,initialTime='2026-11-03T03:00:00Z',priorRequest,priorIssue}={}) {
  const db=database(), sent=[];let time=Date.parse(initialTime);
  const env={DB:db,TOKEN_SECRET:'a'.repeat(48),RESEND_API_KEY:'fake-test-only'};
  const fetcher=async(url,options)=>{
   if(url.includes('/.well-known/jwks'))return Response.json({keys:[auth.jwk]});
+  if(url.startsWith('https://raw.githubusercontent.com/Team-HJD-21/team-hjd-site/'))return Response.json(priorRequest);
+  if(url.endsWith('/publication.json')&&priorIssue)return Response.json({issues:[priorIssue]});
   if(url.endsWith('/publication.json'))return Response.json({issues:[{id:'note-2026-11-03',date:'2026-11-03',title:'오늘의 글입니다',summary:'게임 개발을 알아볼까요?',url:`${SITE}/2026-11-03/today/`}]});
   assert.equal(url,'https://api.resend.com/emails');sent.push(JSON.parse(options.body));
   if(typeof provider==='function')return provider(options,sent);
@@ -332,4 +334,27 @@ test('December 26 apology preserves approved wording, original cutoff, day gate,
  const expired=await signedToken({iat:midnight,nbf:midnight-1,exp:midnight+600,event_name:'workflow_dispatch'});
  const next=fixture({auth:expired,initialTime:new Date(midnight*1000).toISOString()});
  assert.equal((await next.call('/api/internal/deliver-notice',request,{authorization:`Bearer ${expired.token}`})).status,409);
+});
+
+import {PRIOR_ISSUE} from './prior-issue-recovery.mjs';
+test('prior issue dry-run preserves original cohort and all receipts; unknown outcomes block sends',async()=>{
+ const at=PRIOR_ISSUE.cutoff,start=Date.parse('2026-12-27T20:30:00+09:00')/1000;
+ const auth=await signedToken({iat:start,nbf:start-1,exp:start+600,event_name:'push',sha:'b'.repeat(40)});
+ const priorRequest={...{version:1,requestId:'recovery-20261227-test',date:PRIOR_ISSUE.approvalDate,priorIssueDate:PRIOR_ISSUE.date,issueId:PRIOR_ISSUE.id,reason:'Test approved incident recovery',requestedAt:'2026-12-27T20:20:00+09:00',expiresAt:'2026-12-27T21:00:00+09:00',allowLate:true,dryRun:true,confirm:'publish-and-send-once',expectedBaseSha:'a'.repeat(40)},dryRun:false};
+ const priorIssue={id:PRIOR_ISSUE.id,date:PRIOR_ISSUE.date,title:'원래 글',summary:'원래 요약',url:SITE+'/'+PRIOR_ISSUE.date+'/'+PRIOR_ISSUE.slug+'/',contentVersion:PRIOR_ISSUE.version};
+ const f=fixture({auth,priorRequest,priorIssue,initialTime:new Date(at*1000).toISOString()});
+ await f.call('/api/subscribe',f.consent);await f.call('/api/confirm',{token:f.token()});
+ for(const [id,confirmed,consent] of [['late',at+1,1],['withdrawn',at,0],['accepted',at,1],['pending-receipt',at,1]])await f.db.prepare('INSERT INTO subscribers(id,email_hash,email,status,consent_version,consent_at,privacy_consent,email_consent,overseas_consent,last_request,confirmed_at,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)').bind(id,'hash-'+id,id+'@example.test','active',CONSENT_VERSION,at,1,consent,1,at,confirmed,at).run();
+ await f.db.prepare("INSERT INTO deliveries VALUES(?,?,?,'queued',?,?)").bind('issue:'+PRIOR_ISSUE.id+':accepted','accepted','issue','mock',at).run();
+ await f.db.prepare("INSERT INTO deliveries VALUES(?,?,?,'pending',NULL,?)").bind('issue:'+PRIOR_ISSUE.id+':pending-receipt','pending-receipt','issue',at).run();
+ f.advance(start-at);
+ const headers={authorization:'Bearer '+auth.token},body={issueId:PRIOR_ISSUE.id,contentVersion:PRIOR_ISSUE.version,priorRecovery:true,dryRun:true};
+ const preview=await f.call('/api/internal/deliver',body,headers);assert.equal(preview.status,503);const counts=await preview.json();assert.equal(counts.remaining,1);assert.equal(counts.unresolved,1);assert.equal(counts.existingReceipts,2);assert.equal(f.sent.length,1);
+ assert.equal((await f.call('/api/internal/deliver',{...body,dryRun:false},headers)).status,503);assert.equal(f.sent.length,1);
+ const g=fixture({auth,priorRequest,priorIssue,initialTime:new Date(at*1000).toISOString()});await g.call('/api/subscribe',g.consent);await g.call('/api/confirm',{token:g.token()});g.advance(start-at);
+ const clean=await (await g.call('/api/internal/deliver',body,headers)).json();assert.equal(clean.remaining,1);assert.equal(clean.queued,0);assert.equal(g.sent.length,1);
+ assert.equal((await (await g.call('/api/internal/deliver',{...body,dryRun:false},headers)).json()).queued,1);assert.equal(g.sent.length,2);
+ assert.equal((await (await g.call('/api/internal/deliver',{...body,dryRun:false},headers)).json()).queued,0);assert.equal(g.sent.length,2);
+ assert.equal((await g.call('/api/internal/deliver',{issueId:PRIOR_ISSUE.id,contentVersion:PRIOR_ISSUE.version},headers)).status,409);
+ g.advance(3600);assert.notEqual((await g.call('/api/internal/deliver',body,headers)).status,200);assert.equal(g.sent.length,2);
 });
