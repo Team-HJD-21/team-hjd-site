@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 330" role="img" aria-label="Shared bundle logical dependencies during two transition orders">
+<rect width="390" height="330" fill="#080f17"/>
+<g font-family="sans-serif" fill="#f3f0e8" font-size="15">
+<text x="16" y="25" font-weight="bold">공통 번들 S의 논리적 의존성</text>
+<rect x="12" y="38" width="366" height="128" rx="8" fill="#13202c"/>
+<text x="24" y="60">A 해제 → B 로드</text>
+<rect x="26" y="78" width="96" height="54" rx="5" fill="#080f17"/>
+<rect x="147" y="78" width="96" height="54" rx="5" fill="#080f17"/>
+<rect x="268" y="78" width="96" height="54" rx="5" fill="#080f17"/>
+<g text-anchor="middle"><text x="74" y="98">A → S</text><text x="195" y="98" fill="#a2afab">참조 없음</text><text x="316" y="98">B → S</text><text x="74" y="121" fill="#d9eea6" font-size="21">1</text><text x="195" y="121" fill="#a2afab" font-size="21">0</text><text x="316" y="121" fill="#d9eea6" font-size="21">1</text></g>
+<path d="M125 105 H143 M138 100 L143 105 L138 110 M246 105 H264 M259 100 L264 105 L259 110" stroke="#a2afab" stroke-width="2" fill="none"/>
+<text x="195" y="151" text-anchor="middle" fill="#a2afab" font-size="13">S 언로드 후 재로드 가능</text>
+<rect x="12" y="176" width="366" height="128" rx="8" fill="#13202c"/>
+<text x="24" y="198">B 확보 → A 해제</text>
+<rect x="26" y="216" width="96" height="54" rx="5" fill="#080f17"/>
+<rect x="147" y="216" width="96" height="54" rx="5" fill="#080f17" stroke="#d9eea6"/>
+<rect x="268" y="216" width="96" height="54" rx="5" fill="#080f17"/>
+<g text-anchor="middle"><text x="74" y="236">A → S</text><text x="195" y="236">A, B → S</text><text x="316" y="236">B → S</text><text x="74" y="259" fill="#d9eea6" font-size="21">1</text><text x="195" y="259" fill="#d9eea6" font-size="21">2</text><text x="316" y="259" fill="#d9eea6" font-size="21">1</text></g>
+<path d="M125 243 H143 M138 238 L143 243 L138 248 M246 243 H264 M259 238 L264 243 L259 248" stroke="#d9eea6" stroke-width="2" fill="none"/>
+<text x="195" y="289" text-anchor="middle" fill="#d9eea6" font-size="13">S가 계속 필요한 상태</text>
+<text x="195" y="321" text-anchor="middle" fill="#a2afab" font-size="12">직접 만든 개념도 · 실제 내부 카운터 아님</text>
+</g></svg>

@@ -1123,5 +1123,19 @@
       "Dijkstra map",
       "BFS"
     ]
+  },
+  {
+    "id": "asset-churn",
+    "group": "기법·원리",
+    "ko": "에셋 처닝",
+    "en": "Asset Churn",
+    "aliases": [
+      "에셋 재로드",
+      "번들 재로드",
+      "에셋 수명",
+      "asset churn",
+      "bundle reload",
+      "Addressables reference counting"
+    ]
   }
 ]
