@@ -1246,7 +1246,7 @@
     "question": "다음 스테이지에서도 같은 텍스처를 쓰는데 왜 다시 로드할까요?",
     "summary": "공통 번들의 마지막 참조가 사라지면 다음 구역에서 다시 로드해야 할 수 있습니다. 다음 에셋을 먼저 확보하는 순서와 메모리 피크의 손익을 살펴봅니다.",
     "date": "2026-12-27",
-    "status": "scheduled",
+    "status": "published",
     "publishAt": "2026-12-27T11:57:00+09:00",
     "source": "content/issues/note-2026-12-27-addressables-asset-churn.md",
     "assetDirectory": "assets/issues/note-2026-12-27-addressables-asset-churn",
@@ -1260,6 +1260,7 @@
       "csharp",
       "asset-churn",
       "technical-explainer"
-    ]
+    ],
+    "publishedAt": "2026-12-27T02:57:00.060Z"
   }
 ]
