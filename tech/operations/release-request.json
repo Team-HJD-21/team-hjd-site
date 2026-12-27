@@ -1,14 +1,14 @@
 {
   "version": 1,
-  "requestId": "recovery-20261227-prior26-preview-210947",
+  "requestId": "recovery-20261227-prior26-preview-211545",
   "date": "2026-12-27",
   "priorIssueDate": "2026-12-26",
   "issueId": "note-2026-12-26-shared-flow-field",
-  "reason": "Operator-approved read-only December 26 recovery preview after diagnostic and no-write deployment.",
-  "requestedAt": "2026-12-27T21:09:47+09:00",
-  "expiresAt": "2026-12-27T21:39:47+09:00",
+  "reason": "Operator-approved no-write recovery preview after immutable approval fetch compatibility fix.",
+  "requestedAt": "2026-12-27T21:15:45+09:00",
+  "expiresAt": "2026-12-27T21:45:45+09:00",
   "allowLate": true,
   "dryRun": true,
   "confirm": "publish-and-send-once",
-  "expectedBaseSha": "f22fad53d25b57a2d8d5af7cc5059c7cbfd8c20f"
+  "expectedBaseSha": "9b9bca8c07eff5047dde65fa1dfb9d09a7291f76"
 }
