@@ -145,6 +145,10 @@ test('known server error codes distinguish manifest and service failures without
   for (const [code, status, reason] of [
     ['publication_unavailable', 503, /reported publication_unavailable \(HTTP 503\)/],
     ['publication_version_mismatch', 409, /reported publication_version_mismatch \(HTTP 409\)/],
+    ['prior_approval_fetch_failed', 503, /reported prior_approval_fetch_failed/],
+    ['prior_approval_utf8_invalid', 503, /reported prior_approval_utf8_invalid/],
+    ['prior_manifest_json_invalid', 503, /reported prior_manifest_json_invalid/],
+    ['prior_cohort_query_failed', 503, /reported prior_cohort_query_failed/],
     ['private@example.test', 503, /^Invalid delivery result \(HTTP 503\)/]
   ]) {
     let calls = 0;
