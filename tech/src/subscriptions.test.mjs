@@ -398,9 +398,9 @@ test('authenticated prior preview isolates approval, manifest and aggregate faul
   assert.equal(result.status,status,code);const data=await result.json();assert.equal(data.error,code);assert.ok(!JSON.stringify(data).includes('private@example.test'));assert.equal(f.sent.length,0);
   assert.equal(f.db.raw.prepare('SELECT COUNT(*) AS n FROM deliveries').get().n,0);
  }
- for(const [query,code] of [['SELECT count FROM limits','prior_capacity_query_failed'],['SELECT COUNT(*) AS count FROM subscribers','prior_cohort_query_failed'],["state IN ('quota','rejected','uncertain','pending')",'prior_unresolved_query_failed'],['SELECT COUNT(*) AS count FROM deliveries','prior_receipt_query_failed']]){
+ for(const [query,code] of [['SELECT count FROM limits','prior_capacity_query_failed'],['SELECT COUNT(*) AS count FROM subscribers','prior_cohort_query_failed'],["state IN ('quota','rejected','uncertain','pending')",'prior_unresolved_query_failed'],['SELECT COUNT(*) AS count FROM deliveries WHERE purpose=? AND receipt LIKE ?','prior_receipt_query_failed']]){
   const f=fixture({auth,priorRequest,priorIssue,initialTime:new Date(start*1000).toISOString()});
-  const prepare=f.db.prepare.bind(f.db);f.db.prepare=sql=>sql.includes(query)?fail():prepare(sql);
+  const prepare=f.db.prepare.bind(f.db);f.db.prepare=sql=>(code==='prior_receipt_query_failed'?sql===query:sql.includes(query))?fail():prepare(sql);
   const result=await f.call('/api/internal/deliver',body,headers);
   assert.equal(result.status,503,code);const data=await result.json();assert.equal(data.error,code);assert.ok(!JSON.stringify(data).includes('private@example.test'));assert.equal(f.sent.length,0);
   assert.equal(f.db.raw.prepare('SELECT COUNT(*) AS n FROM deliveries').get().n,0);
