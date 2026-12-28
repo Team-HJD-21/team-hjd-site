@@ -1,14 +1,13 @@
 {
   "version": 1,
-  "requestId": "recovery-20261227-prior26-live-211716",
-  "date": "2026-12-27",
-  "priorIssueDate": "2026-12-26",
-  "issueId": "note-2026-12-26-shared-flow-field",
-  "reason": "Operator-approved one-time original December 26 recovery after verified no-write preview of seven unattempted recipients and sufficient capacity.",
-  "requestedAt": "2026-12-27T21:17:16+09:00",
-  "expiresAt": "2026-12-27T21:47:16+09:00",
-  "allowLate": true,
-  "dryRun": false,
+  "requestId": "recovery-20261228-lod-diagnostic-121150",
+  "date": "2026-12-28",
+  "issueId": "note-2026-12-28-lod-hysteresis",
+  "reason": "Operator-requested same-day recovery diagnostic after production Pages build failure; no email send before deployment verification.",
+  "requestedAt": "2026-12-28T12:11:50+09:00",
+  "expiresAt": "2026-12-28T12:41:50+09:00",
+  "allowLate": false,
+  "dryRun": true,
   "confirm": "publish-and-send-once",
-  "expectedBaseSha": "a161ac2641d5b2b6052fb86050a9fb87c2c721b4"
+  "expectedBaseSha": "ff87c68a573a9e3ae58b19c69385cd82dee98abc"
 }
