@@ -1262,5 +1262,29 @@
       "technical-explainer"
     ],
     "publishedAt": "2026-12-27T02:57:00.060Z"
+  },
+  {
+    "id": "note-2026-12-28-lod-hysteresis",
+    "slug": "lod-hysteresis",
+    "title": "카메라가 조금 흔들렸는데 왜 메시가 계속 바뀔까요?",
+    "description": "LOD 전환 경계에서 반복되는 메시 교체를 이력 현상과 C++17 상태 모형으로 설명합니다.",
+    "question": "카메라가 조금 흔들렸는데 왜 메시가 계속 바뀔까요?",
+    "summary": "한 개의 거리 기준 대신 이전 LOD 상태와 서로 다른 진입·이탈 경계를 사용하면 반복 전환을 줄일 수 있습니다. 9m와 11m 예제로 구현하고 Godot와 Unreal의 설정 및 비용을 살펴봅니다.",
+    "date": "2026-12-28",
+    "status": "scheduled",
+    "publishAt": "2026-12-28T11:57:00+09:00",
+    "source": "content/issues/note-2026-12-28-lod-hysteresis.md",
+    "assetDirectory": "assets/issues/note-2026-12-28-lod-hysteresis",
+    "coverImage": "lod-band.svg",
+    "format": "기술 해설",
+    "tags": [
+      "rendering",
+      "optimization",
+      "cpp",
+      "godot",
+      "unreal-engine",
+      "lod-hysteresis",
+      "technical-explainer"
+    ]
   }
 ]

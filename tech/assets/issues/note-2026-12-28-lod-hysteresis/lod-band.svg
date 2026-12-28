@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 280" width="780" height="560" role="img">
+<title>LOD hysteresis state transitions</title>
+<rect width="390" height="280" rx="12" fill="#080f17"/>
+<g font-family="sans-serif">
+<text x="20" y="29" font-size="17" font-weight="bold" fill="#f3f0e8">LOD hysteresis</text>
+<rect x="20" y="43" width="350" height="100" rx="9" fill="#13202c"/>
+<rect x="140" y="65" width="110" height="46" rx="4" fill="#304139"/>
+<line x1="36" y1="112" x2="354" y2="112" stroke="#a2afab" stroke-width="2"/>
+<g stroke="#d9eea6" stroke-width="2"><path d="M140 105V119"/><path d="M250 105V119"/></g>
+<g fill="#f3f0e8" font-size="12" text-anchor="middle"><text x="85" y="92">Near</text><text x="195" y="85">Keep previous</text><text x="195" y="101">state</text><text x="305" y="92">Far</text><text x="140" y="132">9 m</text><text x="250" y="132">11 m</text></g>
+<rect x="20" y="155" width="350" height="105" rx="9" fill="#13202c"/>
+<rect x="35" y="184" width="76" height="44" rx="5" fill="#080f17" stroke="#a2afab"/>
+<rect x="279" y="184" width="76" height="44" rx="5" fill="#080f17" stroke="#a2afab"/>
+<g fill="#f3f0e8" font-size="15" text-anchor="middle"><text x="73" y="211">Near</text><text x="317" y="211">Far</text></g>
+<g fill="none" stroke="#d9eea6" stroke-width="2" stroke-linejoin="round"><path d="M111 194H278l-9 -5m9 5-9 5"/><path d="M279 218H112l9 -5m-9 5 9 5"/></g>
+<g font-size="12" fill="#d9eea6" text-anchor="middle"><text x="195" y="183">distance ≥ 11 m</text><text x="195" y="239">distance ≤ 9 m</text></g>
+</g></svg>
