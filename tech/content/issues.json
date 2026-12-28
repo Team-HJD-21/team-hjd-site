@@ -1271,7 +1271,7 @@
     "question": "카메라가 조금 흔들렸는데 왜 메시가 계속 바뀔까요?",
     "summary": "한 개의 거리 기준 대신 이전 LOD 상태와 서로 다른 진입·이탈 경계를 사용하면 반복 전환을 줄일 수 있습니다. 9m와 11m 예제로 구현하고 Godot와 Unreal의 설정 및 비용을 살펴봅니다.",
     "date": "2026-12-28",
-    "status": "scheduled",
+    "status": "published",
     "publishAt": "2026-12-28T11:57:00+09:00",
     "source": "content/issues/note-2026-12-28-lod-hysteresis.md",
     "assetDirectory": "assets/issues/note-2026-12-28-lod-hysteresis",
@@ -1285,6 +1285,7 @@
       "unreal-engine",
       "lod-hysteresis",
       "technical-explainer"
-    ]
+    ],
+    "publishedAt": "2026-12-28T02:57:00.052Z"
   }
 ]
