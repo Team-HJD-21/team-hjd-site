@@ -1137,5 +1137,17 @@
       "bundle reload",
       "Addressables reference counting"
     ]
+  },
+  {
+    "id": "lod-hysteresis",
+    "group": "기법·원리",
+    "ko": "LOD 이력 현상",
+    "en": "LOD Hysteresis",
+    "aliases": [
+      "LOD 히스테리시스",
+      "LOD 전환 경계",
+      "level of detail hysteresis",
+      "LOD threshold hysteresis"
+    ]
   }
 ]
