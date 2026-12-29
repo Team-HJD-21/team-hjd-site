@@ -232,3 +232,24 @@ test('approval expiry and midnight while requesting OIDC prevent the next POST',
  await assert.rejects(deliverBatches(scheduled.id,{...options,clock:()=>time,tokenProvider:async()=>{time+=86400000;return 'fake';}}),/date changed/);
  assert.equal(sent,0);
 });
+
+test('a stale Worker can fail before rollout; only the signed receipt read retries',async()=>{
+ const delays=[],calls=[];
+ const snapshot={readOnly:true,issueId:scheduled.id,existingReceipts:6,accepted:6,remaining:1,unresolved:0,cancelled:0,pending:0,quota:0,uncertain:0,rejected:0,appRemaining:84};
+ const options={date:scheduled.date,contentVersion:'a'.repeat(64),tokenProvider:async()=>'fake',pause:async ms=>delays.push(ms)};
+ const result=await auditReceipts(scheduled.id,{...options,fetcher:async(url,init)=>{
+  calls.push(url);
+  assert.equal(JSON.parse(init.body).audit,true);
+  if(calls.length===1)return Response.json({error:'service_unavailable',stage:'receipt_snapshot'},{status:503});
+  if(calls.length===2)throw new Error('network response lost');
+  return Response.json(snapshot);
+ }});
+ assert.equal(result.accepted,6);assert.equal(result.remaining,1);
+ assert.deepEqual(delays,[5000,15000]);
+ assert.deepEqual(calls,Array(3).fill(SITE+'/api/internal/check'));
+ for(const status of [401,409,503]){
+  let attempts=0;
+  await assert.rejects(auditReceipts(scheduled.id,{...options,fetcher:async()=>{attempts++;return Response.json({error:'secret'},{status});}}),/receipt_audit_unavailable/);
+  assert.equal(attempts,status===503?3:1);
+ }
+});

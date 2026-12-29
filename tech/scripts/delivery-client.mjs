@@ -160,7 +160,24 @@ export async function deliverBatches(id, {
 
 // A distinct read-only endpoint is essential: older /deliver deployments may
 // ignore unknown fields. Never fall through to delivery when a check fails.
-export async function auditReceipts(issueId,{date,contentVersion,tokenProvider,fetcher=fetch}) {
+class TransientAuditFailure extends Error {}
+
+export async function auditReceipts(issueId,{pause=sleep,onRetry=()=>{},...options}) {
+  // The Worker can switch after the static site. Retry failed reads only.
+  // Never retry the delivery or second-guess a valid snapshot.
+  const delays=[5000,15000];
+  for(let attempt=0;;attempt++){
+    try {return await readReceiptSnapshot(issueId,options);}
+    catch(error){
+      if(!(error instanceof TransientAuditFailure)||attempt>=delays.length)throw error;
+      onRetry({stage:'receipt_lookup_retry',attempt:attempt+1,delayMs:delays[attempt]});
+      await pause(delays[attempt]);
+    }
+  }
+}
+
+const transientStatus = status => [500,502,503,504].includes(status);
+async function readReceiptSnapshot(issueId,{date,contentVersion,tokenProvider,fetcher=fetch}) {
   checkIssueId(issueId);
   if (!/^\d{4}-\d\d-\d\d$/.test(date) || !/^[0-9a-f]{64}$/.test(contentVersion)) throw new Error('Invalid audit target.');
   const token=await tokenProvider();
@@ -172,11 +189,15 @@ export async function auditReceipts(issueId,{date,contentVersion,tokenProvider,f
       body:JSON.stringify({audit:true,issueId,date,contentVersion}),redirect:'error',signal:AbortSignal.timeout(30000)
     });
     result=await response.json();
-  } catch { throw new Error('Receipt check unavailable. Delivery status unknown.'); }
+  } catch {
+    if(response && !transientStatus(response.status))throw new Error('Invalid receipt check response.');
+    throw new TransientAuditFailure('Receipt check unavailable. Delivery status unknown.');
+  }
   if(!response.ok||result?.readOnly!==true||result.issueId!==issueId){
     const code=ERROR_CODES.has(result?.error)?result.error:'receipt_audit_unavailable';
     const stage=DELIVERY_STAGES.has(result?.stage)?result.stage:'unknown';
-    throw new Error(`Receipt audit failed (HTTP ${response.status}, ${code}, ${stage}).`);
+    const Failure=transientStatus(response.status)?TransientAuditFailure:Error;
+    throw new Failure(`Receipt audit failed (HTTP ${response.status}, ${code}, ${stage}).`);
   }
   const counts={issueId};
   for(const key of ['existingReceipts','accepted','cancelled','remaining','unresolved','pending','uncertain','rejected','quota','appRemaining']){
