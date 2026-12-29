@@ -14,8 +14,9 @@ export function receiptRange(purpose,id) {
  return [purpose,`${purpose}:${id}:`,`${purpose}:${id};`];
 }
 
-export async function receiptSnapshot(db, id, now, originalCutoff = null, markStage = () => {}) {
- const prefix = `issue:${id}:`;
+export async function receiptSnapshot(db, id, now, originalCutoff = null, markStage = () => {}, purpose = 'issue') {
+ if(!['issue','notice'].includes(purpose))throw new Error('Invalid receipt purpose');
+ const prefix = `${purpose}:${id}:`;
  const day = new Date(now*1000).toISOString().slice(0,10);
  // Use the same simple D1 reads as the existing production monitor. Never
  // select subscriber identifiers or export provider IDs from this query.
@@ -23,7 +24,7 @@ export async function receiptSnapshot(db, id, now, originalCutoff = null, markSt
   markStage('receipt_read');
   const {results}=await db.prepare(
    "SELECT state, COUNT(*) AS n, COUNT(NULLIF(provider_id,'')) AS acknowledged, MIN(created_at) AS first_attempt FROM deliveries WHERE purpose=? AND receipt>=? AND receipt<? GROUP BY state ORDER BY state"
-  ).bind(...receiptRange('issue',id)).all();
+  ).bind(...receiptRange(purpose,id)).all();
   markStage('receipt_validate');
   let cutoff=originalCutoff??now;
   const counts={existingReceipts:0,accepted:0,cancelled:0,pending:0,quota:0,rejected:0,uncertain:0};

@@ -8,6 +8,10 @@ main의 원고 검사가 성공하면 발행 worker를 자동으로 시작합니
 
 GitHub Actions 실행 생성, runner 시작, 원고 검사, 상태 커밋, Cloudflare 배포, Resend 수락, 받은편지함 도착은 서로 다른 단계입니다. `Record trigger diagnostics`에서 이벤트 종류와 실제 cron 문자열·UTC 시각·run ID·attempt를 기록합니다. `workflow_dispatch` 또는 승인 파일 `push` 성공을 실제 `schedule` 성공으로 보고하지 않습니다.
 
+## 사용자가 GPT 대화에서 긴급 작업을 직접 요청한 경우
+
+[긴급 운영 안내](GPT_OPERATOR.md)에서 호별 상태 조회, 당일 미시도 대상 복구, 공지와 사과문 절차를 확인하세요. 정기 점검과 구분합니다. 실제 실행은 같은 운영자가 미리보기 결과와 최종 문안을 확인하고 해당 건의 승인 코드를 명시한 때에만 진행합니다. 명령 파일은 공개 저장소에 남습니다. 개인 정보와 비공개 초안은 입력하지 마세요.
+
 ## 먼저 확인할 사항
 
 오늘의 `issues.json`, 발행 workflow의 최신 attempt, 운영 `/publication.json`과 발송 집계를 함께 확인합니다. 진행 중인 발행 작업이 있으면 새 요청을 쌓지 않습니다. 이미 정상 처리됐다면 재발행하지 않습니다. `queued`, `remaining`, `unresolved`를 구분합니다. `remaining=0`만으로 발송 성공이라고 판정하지 않습니다.

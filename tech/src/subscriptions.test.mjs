@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {handleSubscription,CONSENT_VERSION,SITE,verifyActionsToken,SCHEMA} from './subscriptions.mjs';
+import {OPERATOR,readPlan} from './operator-mail.mjs';
 import {remainingPlan} from '../scripts/same-day-delivery.mjs';
 import {renderEmail} from './email-template.mjs';
 import {auditReceipts,checkConnection,deliverBatches} from '../scripts/delivery-client.mjs';
@@ -663,4 +664,47 @@ test('a reservation that crosses midnight during storage is held and cannot star
  const result=await response.json();
  assert.equal(result.stage,'date_changed');assert.equal(result.unresolved,1);
  assert.equal(f.sent.length,0);
+});
+
+test('operator preview is read-only; signed live notice keeps cutoff, expires and cannot target a previous recipient',async()=>{
+ const sha='a'.repeat(40), parent='b'.repeat(40);
+ const at='2026-11-03T03:00:00Z';
+ const auth=await signedToken({actor_id:OPERATOR,event_name:'push',run_attempt:'1',sha});
+ const headers={authorization:`Bearer ${auth.token}`};
+ const draft={version:1,action:'preview',kind:'apology',subject:'운영 안내',text:'오늘 웹 공개가 늦어져 죄송합니다. 읽어 주셔서 감사합니다.',requestedAt:at,cutoff:at};
+ const plan=await readPlan(draft,auth.now*1000);
+ const confirm={version:1,action:'confirm',previewSha:parent,previewRun:'12345678',approval:'SEND-aaaaaaaaaaaa'};
+ let current=draft;
+ const f=fixture({auth,priorFault:url=>Response.json(url.includes(parent)?draft:current)});
+ const insert=seedReaders(f,auth.now,2);
+ insert.run('late','late','late@example.test','active',CONSENT_VERSION,auth.now+1,1,1,1,auth.now+1,auth.now+1,auth.now+1);
+ f.advance(2);
+ const endpoint='/api/internal/deliver-notice';
+ const options={notice:true,operator:true,expectedDate:plan.date,tokenProvider:async()=>auth.token,clock:()=>auth.now*1000,
+   fetcher:async(url,init)=>f.call(new URL(url).pathname,JSON.parse(init.body),init.headers)};
+ const preview=()=>deliverBatches(plan.id,{...options,dryRun:true});
+ const live=()=>deliverBatches(plan.id,options);
+ f.db.raw.exec('PRAGMA query_only=1');
+ assert.equal((await preview()).remaining,2);
+ await assert.rejects(live);
+ assert.equal(f.sent.length,0);
+ current=confirm;
+ assert.equal((await f.call(endpoint,{operator:true,dryRun:false,noticeId:plan.id,subject:'replace'},headers)).status,409);
+ f.db.raw.exec('PRAGMA query_only=0');
+ f.db.raw.exec("UPDATE subscribers SET email_consent=0 WHERE id='reader-1'");
+ assert.equal((await preview()).remaining,1);
+ assert.equal((await live()).acceptedThisRun,1);
+ assert.equal(f.sent[0].to[0],'reader-0@example.test');
+ assert.ok(f.sent[0].headers['List-Unsubscribe']);
+ assert.ok(f.sent[0].html.includes('#080f17'));
+ assert.equal((await preview()).accepted,1);
+ assert.equal((await live()).acceptedThisRun,0);
+ assert.equal(f.sent.length,1);
+ for(const change of [{actor_id:'4'},{run_attempt:'2'},{event_name:'schedule'}]){
+  const other=await signedToken({actor_id:OPERATOR,event_name:'push',run_attempt:'1',sha,...change});
+  const otherFixture=fixture({auth:other});
+  const denied=await otherFixture.call(endpoint,{operator:true,noticeId:plan.id,dryRun:false},{authorization:`Bearer ${other.token}`});
+  assert.equal(denied.status,401);
+  assert.equal(otherFixture.sent.length,0);
+ }
 });

@@ -110,7 +110,7 @@ function safeCounts(result, id, idField) {
 /** This does not receive recipients or mail contents and never resets receipts. */
 export async function deliverBatches(id, {
   tokenProvider, fetcher = fetch, maxBatches = 30, onResult = () => {},
-  expectedDate, contentVersion, expiresAt, clock = Date.now, notice = false, dryRun = false, recovery = null
+  expectedDate, contentVersion, expiresAt, clock = Date.now, notice = false, dryRun = false, recovery = null, operator = false
 } = {}) {
   checkIssueId(id);
   if (typeof tokenProvider !== 'function' || !Number.isSafeInteger(maxBatches) || maxBatches < 1 || maxBatches > 30) {
@@ -121,7 +121,7 @@ export async function deliverBatches(id, {
   if (dryRun && !notice && !recovery) throw new Error('Use the release dry run for regular issues.');
   const idField = notice ? 'noticeId' : 'issueId';
   const path = notice ? '/api/internal/deliver-notice' : '/api/internal/deliver';
-  const payload = notice ? {noticeId:id,dryRun} : {issueId:id,contentVersion,...(recovery?{priorRecovery:true,dryRun}:{})};
+  const payload = notice ? {noticeId:id,dryRun,...(operator?{operator:true}:{})} : {issueId:id,contentVersion,...(recovery?{priorRecovery:true,dryRun}:{})};
   let acceptedThisRun = 0, previousRemaining = Infinity;
   for (let batch = 0; batch < maxBatches; batch++) {
     if (recovery ? !priorApproval(recovery,clock()) : expectedDate !== dateInSeoul(clock())) throw new Error('The Seoul date changed. No further batches sent.');
@@ -152,6 +152,12 @@ export async function deliverBatches(id, {
     }
     onResult(counts); // Only allowlisted aggregate counts; never dump an API response.
     acceptedThisRun += counts.queued;
+    if(operator && notice && dryRun){
+      if(!response.ok || result.dryRun!==true || counts.queued!==0 ||
+         ![result.accepted,result.previouslyCancelled,result.appRemaining,result.existingReceipts].every(v=>Number.isSafeInteger(v)&&v>=0) ||
+         result.existingReceipts!==result.accepted+result.previouslyCancelled+counts.unresolved)throw new Error('Invalid operator preview.');
+      return {...counts,accepted:result.accepted,cancelled:result.previouslyCancelled,existingReceipts:result.existingReceipts,appRemaining:result.appRemaining};
+    }
     if (!response.ok || counts.unresolved || counts.quota || counts.rejected || counts.uncertain) {
       throw new Error(`Delivery needs operator review (HTTP ${response.status});${diagnostic} receipts are preserved.`);
     }

@@ -2,6 +2,7 @@ import {DAILY_MAIL_LIMIT, receiptSnapshot, receiptRange} from './receipt-audit.m
 import {renderEmail} from './email-template.mjs';
 import {monitorSnapshot,encryptMonitorReport,redactMailTokens} from './monitor.mjs';
 import {FEEDBACK_SCHEMA} from './feedback.mjs';
+import {noticeForPush,ownerPush} from './operator-mail.mjs';
 import {approvedNotice} from './delay-notice.mjs';
 import {PRIOR_ISSUE,priorApproval} from './prior-issue-recovery.mjs';
 // Cloudflare Pages + private D1. No subscriber data belongs in the static build.
@@ -91,8 +92,9 @@ function normalizeEmail(value) {
  return email.length <= 254 && /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\.[a-z]{2,63}$/.test(email) && !email.includes('..') ? email : null;
 }
 const seoulDay = milliseconds => new Date(milliseconds+9*3600000).toISOString().slice(0,10);
-async function send(env, fetcher, db, {receipt, subscriber, purpose, now, subject, text, date, url, unsubscribe, recovery = null, clock = Date.now, markStage = () => {}, cutoff = now}) {
+async function send(env, fetcher, db, {receipt, subscriber, purpose, now, subject, text, date, url, unsubscribe, recovery = null, clock = Date.now, markStage = () => {}, cutoff = now, expiresAt}) {
  // An uncertain provider response is never retried automatically with a new receipt.
+ if(expiresAt && !(Date.parse(expiresAt)>clock()+20000))return 'uncertain';
  if(recovery&&(!priorApproval(recovery,clock())||Date.parse(recovery.expiresAt)-clock()<20000))return 'uncertain';
  markStage('reserve');
  const reserved = await db.prepare('INSERT OR IGNORE INTO deliveries(receipt,subscriber_id,purpose,state,created_at) VALUES(?,?,?,\'pending\',?)').bind(receipt,subscriber.id,purpose,now).run();
@@ -123,6 +125,7 @@ async function send(env, fetcher, db, {receipt, subscriber, purpose, now, subjec
    markStage('date_changed');
    return 'uncertain';
   }
+  if(expiresAt && !(Date.parse(expiresAt)>clock()+20000))return 'uncertain';
   markStage('provider_fetch');
   const response = await fetcher('https://api.resend.com/emails', {method:'POST',redirect:'manual',headers:{Authorization:`Bearer ${env.RESEND_API_KEY}`,'Content-Type':'application/json','Idempotency-Key':receipt},body:JSON.stringify(payload),signal:AbortSignal.timeout(15000)});
   if (!response.ok) {
@@ -162,7 +165,7 @@ export async function verifyActionsToken(token, fetcher = fetch, now = Date.now(
  } catch {return false;}
 }
 
-async function deliverToSubscribers(env, fetcher, pause, {purpose, id, subject, text, date, url, cutoff, now, dryRun = false, recovery = null, clock = Date.now, markStage = () => {}}) {
+async function deliverToSubscribers(env, fetcher, pause, {purpose, id, subject, text, date, url, cutoff, now, dryRun = false, recovery = null, clock = Date.now, markStage = () => {}, expiresAt}) {
  const db = env.DB;
  const prefix = `${purpose}:${id}:`;
  const key = purpose === 'notice' ? 'noticeId' : 'issueId';
@@ -170,7 +173,13 @@ async function deliverToSubscribers(env, fetcher, pause, {purpose, id, subject, 
  const counts = {queued:0,duplicate:0,quota:0,rejected:0,uncertain:0,cancelled:0};
  const remaining = async () => (await db.prepare(`SELECT COUNT(*) AS count FROM subscribers WHERE ${eligible}`).bind(cutoff,prefix).first()).count;
  const unresolved = async () => (await db.prepare("SELECT COUNT(*) AS count FROM deliveries WHERE purpose=? AND receipt>=? AND receipt<? AND state IN ('quota','rejected','uncertain','pending')").bind(...receiptRange(purpose,id)).first()).count;
- if (purpose === 'notice' || recovery) {
+ if (purpose==='notice' && expiresAt) {
+  const snapshot=await receiptSnapshot(db,id,now,cutoff,markStage,'notice');
+  const {accepted,cancelled:previouslyCancelled,existingReceipts,remaining:pending,unresolved:failures,appRemaining}=snapshot.counts;
+  if(dryRun||failures||appRemaining<pending){
+   return json({noticeId:id,...counts,dryRun,accepted,previouslyCancelled,existingReceipts,remaining:pending,unresolved:failures,appRemaining},dryRun?200:503);
+  }
+ } else if (purpose === 'notice' || recovery) {
   const day = new Date(now*1000).toISOString().slice(0,10);
   markStage('prior_capacity_query_failed');
   const usage = await db.prepare('SELECT count FROM limits WHERE bucket=?').bind(`mail:${day}`).first();
@@ -198,12 +207,13 @@ async function deliverToSubscribers(env, fetcher, pause, {purpose, id, subject, 
  const {results} = await db.prepare(`SELECT id,email FROM subscribers WHERE ${eligible} ORDER BY created_at,id LIMIT 3`).bind(cutoff,prefix).all();
  let failedStage;
  for (const subscriber of results) {
+  if(expiresAt && !(Date.parse(expiresAt)>clock()+20000))return json({error:'notice_unavailable'},409);
   if(!recovery && seoulDay(clock())!==date) {
    failedStage='date_changed';break;
   }
   if(recovery&&!priorApproval(recovery,clock()))return json({[key]:id,...counts,remaining:await remaining(),unresolved:await unresolved()},409);
   const unsubscribe = `${SITE}/subscription/unsubscribe/?token=${subscriber.id}.${await sign(env.TOKEN_SECRET,`unsubscribe:${subscriber.id}`)}`;
-  const state = await send(env,fetcher,db,{receipt:`${prefix}${subscriber.id}`,subscriber,purpose,now,subject,text,date,url,unsubscribe,recovery,clock,cutoff,
+  const state = await send(env,fetcher,db,{receipt:`${prefix}${subscriber.id}`,subscriber,purpose,now,subject,text,date,url,unsubscribe,recovery,clock,cutoff,expiresAt,
    markStage:stage=>{markStage(stage);failedStage=stage;}});
 
   counts[state]++;
@@ -225,7 +235,14 @@ export async function handleSubscription(request, env, {fetcher=fetch, clock=()=
  const internal = notice || path==='/api/internal/deliver' || path==='/api/internal/check' || path==='/api/internal/monitor';
  const oneClick = path==='/api/unsubscribe' && new URL(request.url).searchParams.has('token');
  if(!internal && !oneClick && !sameOrigin(request)) return json({error:'invalid_origin'},403);
- if(internal && !await verifyActionsToken((request.headers.get('authorization') || '').replace(/^Bearer /,''),fetcher,now,path==='/api/internal/monitor'?'monitor-newsletter.yml':'publish-newsletter.yml',notice?'workflow_dispatch':undefined)) return json({error:'unauthorized'},401);
+ if(internal && !await verifyActionsToken((request.headers.get('authorization') || '').replace(/^Bearer /,''),fetcher,now,path==='/api/internal/monitor'?'monitor-newsletter.yml':'publish-newsletter.yml')) return json({error:'unauthorized'},401);
+ let noticeClaims;
+ if(notice){
+  // Only inspect event claims after the existing pinned OIDC verification.
+  const token=request.headers.get('authorization').replace(/^Bearer /,'');
+  noticeClaims=JSON.parse(new TextDecoder().decode(unb64(token.split('.')[1])));
+  if(noticeClaims.event_name!=='workflow_dispatch'&&!ownerPush(noticeClaims))return json({error:'unauthorized'},401);
+ }
  let data;
  try {data=oneClick ? {token:new URL(request.url).searchParams.get('token')} : await readJson(request);} catch {return json({error:'invalid_body'},400);}
  const db=env.DB;
@@ -233,6 +250,12 @@ export async function handleSubscription(request, env, {fetcher=fetch, clock=()=
  // Never return exception text, token, response body, SQL, addresses, or provider data.
  let priorStage=null;
  try {
+  if(notice && ownerPush(noticeClaims)){
+   let selected;
+   try {selected=await noticeForPush(noticeClaims,data,fetcher,clock);}
+   catch {return json({error:'notice_unavailable'},409);}
+   return await deliverToSubscribers(env,fetcher,pause,{...selected,cutoff:selected.audienceCutoff,purpose:'notice',now,clock,dryRun:data.dryRun});
+  }
   // Checks, monitor and previews never initialize tables or run TTL cleanup.
   const priorPreview=path==='/api/internal/deliver'&&data?.priorRecovery===true&&data?.dryRun===true;
   // Reject a misrouted preview or a stale client before schema/TTL writes.

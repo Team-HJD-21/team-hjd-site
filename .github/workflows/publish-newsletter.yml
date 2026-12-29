@@ -16,6 +16,7 @@ on:
     branches: [main]
     paths:
       - 'tech/operations/release-request.json'
+      - 'tech/operations/mail-request.json'
   workflow_dispatch:
     inputs:
       dry_run:
@@ -55,14 +56,40 @@ permissions:
   contents: read
 
 concurrency:
-  group: newsletter-noon-release
+  # Read-only previews may run during the warm wait. Live actions always serialize.
+  group: >-
+    ${{ github.event_name == 'push' &&
+    (github.event.head_commit.message == 'Notes ops: status' || github.event.head_commit.message == 'Notes ops: preview') &&
+    'newsletter-operator-check' || 'newsletter-noon-release' }}
   cancel-in-progress: false
   queue: max
 
 jobs:
+  operator_mail:
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      startsWith(github.event.head_commit.message, 'Notes ops: ')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '22'
+      - name: Validate owner request and inspect the exact delivery plan
+        run: node tech/scripts/operator-mail.mjs
+
   release:
     if: >-
       github.ref == 'refs/heads/main' &&
+      (github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'Notes ops: ')) &&
       (github.event_name != 'workflow_dispatch' || (inputs.service_notice_id == '' && inputs.receipt_issue_id == '')) &&
       (github.event_name != 'workflow_run' ||
       (github.event.workflow_run.conclusion == 'success' &&
