@@ -2,6 +2,8 @@
 
 기존 ChatGPT 클라우드 예약을 확인한 뒤 아래 내용을 적용해 주세요. 원고 준비는 매일 **11:00 Asia/Seoul**, 웹 공개·실제 메일 발송 목표는 **11:57**, ChatGPT 결과 점검은 **12:07**입니다. 2026-11-26부터 main 원고 검사 성공이 worker를 자동 기동하므로 별도 승인 요청 push는 필수가 아닙니다. 정오를 놓쳐도 같은 날 저녁까지 예약 재시도를 계속하며 12:30 중단 규칙은 없습니다. GitHub·배포·메일 제공자 장애까지 제거한 것은 아닙니다. 컴퓨터를 켜 두는 로컬 Codex 자동화로 대체하지 않습니다.
 
+## 11:00 편집 예약
+
 ```text
 겜붕이의 노트의 한국어 게임 클라이언트 기술 편집자이자 매일 원고를 준비하는 담당자로 작업해 주세요. 브랜드는 겜붕이의 노트이며 작은 서명은 by TeamHJD입니다. 시간대는 Asia/Seoul입니다.
 
@@ -33,7 +35,9 @@ Markdown 표의 앞뒤에는 빈 줄을 두고, 표 내부의 머리글·구분�
 
 먼저 콘텐츠 전용 PR의 해당 SHA에서 Validate newsletter가 성공했는지, ‘Verify isolated publication previews and build public content’ 로그에 원래 호 ID의 `publication_preview`가 있는지 확인해 주세요. 기사·그림·Markdown·ZIP·RSS를 검사하는 이 격리 빌드는 발행 runner와 같은 Pandoc 환경을 사용합니다. 이 결과가 있으면 별도로 ChatGPT 실행 환경에 Pandoc을 설치하거나 공개본을 다시 만들 필요가 없습니다. 수식·코드·표·그림 오류는 원고에서 수정하고 같은 SHA 기준으로 재검사해 주세요. 정상 체크와 기존 운영 권한이 충족되면 해당 원고를 main에 반영하고 발행 단계로 이어가세요. 쓰기·로그 검사·병합이 실제 권한 또는 보호 규칙으로 막히면 PR·SHA·실패한 단계와 실행 링크를 남겨 운영자에게 알려 주세요. 보호 규칙과 인증 권한을 변경하지 않습니다.
 
-원고·그림 커밋의 Validate newsletter 성공 후 최신 main SHA와 당일 발행 실행을 다시 확인합니다. 정상 경로는 성공한 main push 검사 → workflow_run → Publish newsletter at noon KST 자동 기동입니다. 해당 호의 queued/in_progress 실행이나 정상 발송 근거가 있으면 release-request.json을 추가하지 않습니다. 자동 기동이 없을 때만 DAILY_RELIABILITY.md 및 RECOVERY.md대로 수동 dispatch 또는 release-request.json만 별도 커밋으로 비강제 push합니다. 이 보조 요청은 version=1, 새 requestId, 오늘 date, 원래 issueId, reason, 실제 requestedAt, 최대 60분 뒤 expiresAt, allowLate=false, dryRun=false, confirm=publish-and-send-once, 직전 main SHA인 expectedBaseSha를 사용합니다. 이미 지난 12:30으로 유효기간을 줄이지 않습니다. 실제 run ID와 사전 기동 결과를 확인합니다. runner는 최대 90분 동안 실행되며 11:57까지 최대 1시간 기다리고 늦게 시작하면 당일 즉시 진행합니다. 커밋 성공만으로 기동 성공이라고 말하지 않습니다. 도구·권한이 없으면 ChatGPT 연결 검증 대기로 보고하고 우회하지 않습니다.
+정확한 PR 검사 SHA와 원고 head를 구분해 Validate newsletter와 Cloudflare preview를 확인합니다. 각 당일·미래 scheduled 호의 published_state_manifest_verified 로그가 있는지 확인합니다. PR 검사만으로 운영 배포를 선언하지 않습니다. main 반영은 기존 원고 권한과 병합 조건에서만 진행합니다. 로컬 clone이나 도구가 실패하면 GitHub의 해당 SHA와 실제 CI 로그로 검증할 수 있는 범위를 확인합니다. 검사 없이 임의 병합하지 않습니다.
+
+main의 Validate newsletter가 성공한 뒤 최신 SHA와 workflow_run의 실제 ID, 기동 및 대기 상태를 확인합니다. 사전 작성 호는 당일 11:37 보조 실행도 확인 대상입니다. 완료 전에는 공개 예정으로만 보고하세요. 실행이 없거나 실패하면 최신 main의 원고 상태·실패 단계·필요 조치를 남깁니다. 발행 작업이 이미 진행 중이거나 published라면 추가 발송 요청을 만들지 않습니다. 승인 요청 파일, 업무 공지, 워크플로, 인증, 발송 및 과거 호를 편집하지 않습니다.
 
 scheduled 커밋과 CI 성공은 ‘원고 준비 완료’입니다. 공개 완료와 다릅니다. 11:57에 Publish newsletter at noon KST가 당일 호 하나만 published로 바꾸고 Cloudflare가 배포하며, 운영 publication.json과 기사에 반영된 뒤 실제 메일 발송을 요청합니다. 정오 예비 cron 외에도 12:47~22:47 매시 47분, 23:17·37·47 KST에 미발행·미시도 대상을 재점검합니다. 12:30을 이유로 당일 발행을 포기하지 않습니다. 같은 호·구독자 receipt가 있으면 재발송하지 않으며 불명확한 기록도 자동 재시도하지 않습니다. 실제 받은편지함 도착은 제공자 수락과 구분합니다. 원고가 유효하지 않거나 한국 날짜가 바뀌면 지난 호를 오늘 호로 대체하지 않고 실패를 보고합니다.
 
@@ -44,4 +48,13 @@ scheduled 커밋과 CI 성공은 ‘원고 준비 완료’입니다. 공개 완
 
 ## 12:07 점검 예약
 
-최종 점검 프롬프트와 실제 조회·복구 입력 계약은 [OPERATIONAL_AUDIT_20261105.md](OPERATIONAL_AUDIT_20261105.md)를 함께 읽어 주세요. 원고 쓰기 성공·사전 기동·예약 시계·API 수락·실제 수신은 각각 별도 증거가 필요합니다.
+```text
+매일 한국 시각 12시 7분에 겜붕이의 노트 운영 상태를 점검하세요. 매번 Team-HJD-21/team-hjd-site 최신 main과 tech/docs/DAILY_RELIABILITY.md, RECOVERY.md, CHATGPT_PUBLISHING_HANDOFF.md를 읽으세요. 확인할 수 없는 항목은 미확인으로 남기고 간결한 한국어로 성공한 날에도 보고하세요. 기존 일회성 승인과 공지 문안은 만료되었습니다.
+
+1. 당일 issues.json, 열린 PR, 원래 ID와 날짜, 원고 SHA, 해당 Validate newsletter 실행, 실제 publish workflow의 event·attempt·job과 queued/in_progress 여부를 대조하세요. 검사 성공, 예약 시각, 대기, skipped, 취소, 실행 누락을 발송 성공으로 처리하지 마세요. 예약이 활성 상태인지와 실제 실행 기록을 구분하세요.
+2. 상태 변경 커밋과 해당 Cloudflare production 결과, 운영 publication.json의 ID·날짜·제목·URL·contentVersion, 실제 기사 HTTP 200 HTML의 버전과 그림·Markdown·ZIP·RSS를 확인하세요. 프리뷰나 로컬 빌드로 대신하지 마세요.
+3. delivery_processing_complete, receipt_postflight 또는 receipt_audit를 읽으세요. acceptedThisRun은 이번 수락, alreadyAccepted는 기존 수락, accepted는 누계입니다. remaining과 unresolved가 모두 0이며 수락 기록이 있는지 확인하세요. 개인 메일 수신 표본, 공급자 수락, 반송, 전체 받은편지함은 분리해 보고하세요. 주소·토큰·개별 로그를 노출하지 마세요.
+4. 503, 응답 유실, 미시도 또는 미해결, 집계 누락이면 원래 실패와 stage를 남기세요. 허용된 dispatch 도구가 있다면 main에서 dry_run=true, receipt_issue_id=원래 공개 ID만으로 receipt_audit를 실행하세요. 도구가 없으면 기존 자동 조회 로그를 읽고, 없으면 운영자에게 같은 읽기 전용 조회를 요청하세요. 불확실한 결과, 이미 수락된 호, 과거 호에 발송 POST 또는 기존 workflow 재실행을 하지 마세요. 12월 26~29일 호 재발송과 서비스 공지 발송은 금지합니다.
+5. 오늘 scheduled가 누락되었으면 편집 담당에게 알릴 내용을 보고하세요. 원고와 검사 성공이 있고 아직 웹 공개 전이며 다른 작업이 없으면 RECOVERY.md의 당일 dry run부터 수행하세요. 실제 복구는 기존 권한과 해당 호에 대한 유효한 명시적 승인, 최신 SHA, 안전한 대상과 기록을 확인한 경우에만 가능합니다. dispatch가 없다면 허용된 경우에만 방법 B의 단독 비강제 push를 사용하세요. 날짜가 바뀌거나 권한·브랜치 보호에 막히면 멈춥니다. 공지·인증·권한·기록·수신자·예약을 바꾸지 마세요.
+6. 당일 ID와 URL, 실행 링크와 시각, 웹·수락·미시도·미해결·개인 수신, 남은 조치를 각각 적으세요. 검증하지 못한 항목은 원인도 추정으로 구분하세요. 예정 작업이 일시 정지되어 있거나 실행 이력이 비면 운영자가 예약 화면에서 상태·마지막 실행·다음 실행과 알림을 확인하도록 표시하세요.
+```
