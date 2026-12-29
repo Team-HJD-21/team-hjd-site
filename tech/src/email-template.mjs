@@ -67,55 +67,49 @@ export function renderEmail({ purpose, subject, text, date, url, unsubscribe }) 
     `구독 관리: ${MANAGE_URL}\n개인정보 안내: ${PRIVACY_URL}\nby TeamHJD`
   ].filter(Boolean).join('\n\n');
 
+  // Preserve the original mail palette even when a client removes the entire <head>.
   const html = `<!doctype html>
 <html lang="ko">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="color-scheme" content="light dark">
-  <meta name="supported-color-schemes" content="light dark">
+  <meta name="color-scheme" content="dark">
+  <meta name="supported-color-schemes" content="dark">
   <title>${esc(subject)}</title>
   <style>
-    :root { color-scheme: light dark; supported-color-schemes: light dark; }
+    :root { color-scheme: dark; supported-color-schemes: dark; }
     @media (max-width: 480px) {
       .outer-pad { padding: 16px 12px !important; }
       .header, .card { padding: 22px 20px !important; }
       .headline { font-size: 24px !important; }
     }
-    @media (prefers-color-scheme: dark) {
-      .canvas { background-color: #080f17 !important; }
-      .card { background-color: #13202c !important; border-color: #2c3b48 !important; }
-      .headline, .body-text { color: #f3f0e8 !important; }
-      .meta, .note, .footer, .sub-link { color: #bcc9c8 !important; }
-      .foot-link { color: #d9eea6 !important; }
-    }
   </style>
 </head>
-<body class="canvas" style="margin:0;padding:0;background-color:#edf0ee;color:#24333c;font-family:Arial,'Malgun Gothic','Apple SD Gothic Neo',sans-serif">
+<body class="canvas" bgcolor="#080f17" style="margin:0;padding:0;background-color:#080f17;color:#f3f0e8;font-family:Arial,'Malgun Gothic','Apple SD Gothic Neo',sans-serif">
   <div aria-hidden="true" style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;mso-hide:all">${esc(preview)}</div>
-  <table role="presentation" class="canvas" width="100%" cellspacing="0" cellpadding="0" bgcolor="#edf0ee">
+  <table role="presentation" class="canvas" width="100%" cellspacing="0" cellpadding="0" bgcolor="#080f17" style="background-color:#080f17">
     <tr><td class="outer-pad" align="center" style="padding:28px 16px">
       <!--[if mso]><table role="presentation" width="600" align="center" cellspacing="0" cellpadding="0"><tr><td><![endif]-->
       <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px">
-        <tr><td class="header" bgcolor="#13202c" style="padding:22px 30px;border-radius:16px 16px 0 0">
+        <tr><td class="header" bgcolor="#080f17" style="background-color:#080f17;padding:22px 30px">
           <a href="${SITE}/" style="color:#f3f0e8;text-decoration:none">
             <img src="${SITE}/assets/brand/gambungi-email-logo.png?v=1" width="192" height="48" alt="겜붕이의 노트 by TeamHJD" style="display:block;border:0;width:192px;max-width:100%;height:auto;color:#f3f0e8;font-size:16px;font-weight:bold">
           </a>
         </td></tr>
-        <tr><td class="card" bgcolor="#ffffff" style="padding:28px 30px 32px;border:1px solid #d3dbd7;border-top:0;border-radius:0 0 16px 16px">
-          <p class="meta" style="margin:0 0 10px;color:#43554d;font-size:14px;line-height:1.6;font-weight:bold">${esc(heading)}</p>
-          <h1 class="headline" style="margin:0 0 22px;color:#16252d;font-size:28px;line-height:1.4;word-break:keep-all;overflow-wrap:anywhere">${esc(title)}</h1>
-          ${issue ? '<p class="meta" style="margin:0 0 4px;color:#43554d;font-size:14px;line-height:1.6;font-weight:bold">이번 노트의 핵심</p>' : ''}
-          <p class="body-text" style="margin:0 0 22px;color:#24333c;font-size:16px;line-height:1.8;overflow-wrap:anywhere">${mailBody}</p>
-          ${url ? `<table role="presentation" cellspacing="0" cellpadding="0"><tr><td bgcolor="#d9eea6" style="border-radius:8px;mso-padding-alt:12px 18px">
-            <a href="${esc(url)}" style="display:inline-block;padding:12px 18px;mso-padding-alt:0;color:#142015;font-size:16px;line-height:24px;font-weight:bold;text-decoration:none">${copy.action}</a>
+        <tr><td class="card" bgcolor="#13202c" style="background-color:#13202c;padding:28px 30px 32px;border:1px solid #2c3b48;border-radius:16px">
+          <p class="meta" style="margin:0 0 10px;color:#d9eea6;font-size:14px;line-height:1.6;font-weight:bold">${esc(heading)}</p>
+          <h1 class="headline" style="margin:0 0 22px;color:#f3f0e8;font-size:28px;line-height:1.4;word-break:keep-all;overflow-wrap:anywhere">${esc(title)}</h1>
+          ${issue ? '<p class="meta" style="margin:0 0 4px;color:#d9eea6;font-size:14px;line-height:1.6;font-weight:bold">이번 노트의 핵심</p>' : ''}
+          <p class="body-text" style="margin:0 0 22px;color:#d9e0df;font-size:16px;line-height:1.8;overflow-wrap:anywhere">${mailBody}</p>
+          ${url ? `<table role="presentation" cellspacing="0" cellpadding="0"><tr><td bgcolor="#d9eea6" style="background-color:#d9eea6;border-radius:8px;mso-padding-alt:12px 18px">
+            <a href="${esc(url)}" style="display:inline-block;padding:12px 18px;mso-padding-alt:0;color:#080f17;font-size:16px;line-height:24px;font-weight:bold;text-decoration:none">${copy.action}</a>
           </td></tr></table>` : ''}
-          ${url && copy.secondaryUrl ? `<p style="margin:14px 0 0"><a class="foot-link" href="${copy.secondaryUrl}" style="color:#30443a;text-decoration:underline;font-weight:bold">${copy.secondaryAction}</a></p>` : ''}
-          ${copy.note ? `<p class="note" style="margin:16px 0 0;color:#46564f;font-size:14px;line-height:1.65">${copy.note}</p>` : ''}
+          ${url && copy.secondaryUrl ? `<p style="margin:14px 0 0"><a class="foot-link" href="${copy.secondaryUrl}" style="color:#d9eea6;text-decoration:underline;font-weight:bold">${copy.secondaryAction}</a></p>` : ''}
+          ${copy.note ? `<p class="note" style="margin:16px 0 0;color:#a2afab;font-size:14px;line-height:1.65">${copy.note}</p>` : ''}
         </td></tr>
-        <tr><td class="footer" style="padding:18px 4px;color:#46564f;font-size:14px;line-height:1.8">
-          ${canUnsubscribeSeparately ? `<a class="sub-link" href="${esc(unsubscribe)}" style="color:#30443a;text-decoration:underline">${copy.unsubscribeLabel}</a> · ` : ''}<a class="foot-link" href="${MANAGE_URL}" style="color:#30443a;text-decoration:underline">구독 관리</a> · <a class="foot-link" href="${PRIVACY_URL}" style="color:#30443a;text-decoration:underline">개인정보 안내</a>
-          <br>by TeamHJD · <a class="foot-link" href="mailto:support@teamhjd.com" style="color:#30443a;text-decoration:underline">support@teamhjd.com</a>
+        <tr><td class="footer" bgcolor="#080f17" style="background-color:#080f17;padding:18px 4px;color:#a2afab;font-size:14px;line-height:1.8">
+          ${canUnsubscribeSeparately ? `<a class="sub-link" href="${esc(unsubscribe)}" style="color:#f3f0e8;text-decoration:underline">${copy.unsubscribeLabel}</a> · ` : ''}<a class="foot-link" href="${MANAGE_URL}" style="color:#d9eea6;text-decoration:underline">구독 관리</a> · <a class="foot-link" href="${PRIVACY_URL}" style="color:#d9eea6;text-decoration:underline">개인정보 안내</a>
+          <br>by TeamHJD · <a class="foot-link" href="mailto:support@teamhjd.com" style="color:#d9eea6;text-decoration:underline">support@teamhjd.com</a>
         </td></tr>
       </table>
       <!--[if mso]></td></tr></table><![endif]-->

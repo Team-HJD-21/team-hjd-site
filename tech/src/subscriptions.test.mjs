@@ -204,6 +204,23 @@ test('regular email renders the live issue information in HTML and plain text wi
  assert.ok(!saved.html.includes(unsubscribe.searchParams.get('token')));
 });
 
+test('all subscription emails keep the original dark palette without head styles',()=>{
+ for(const purpose of ['issue','confirm','manage','notice']){
+  const {html}=renderEmail({purpose,subject:'오늘의 노트',text:'게임 개발 이야기',url:SITE,unsubscribe:`${SITE}/subscription/manage/`});
+  assert.match(html,/<meta name="color-scheme" content="dark">/);
+  assert.doesNotMatch(html,/prefers-color-scheme/);
+  const body=html.slice(html.indexOf('<body'));
+  assert.match(body,/<table [^>]*class="canvas"[^>]*bgcolor="#080f17"[^>]*background-color:#080f17/);
+  assert.match(body,/class="card"[^>]*bgcolor="#13202c"[^>]*background-color:#13202c/);
+  assert.match(body,/class="meta"[^>]*color:#d9eea6/);
+  assert.match(body,/class="headline"[^>]*color:#f3f0e8/);
+  assert.match(body,/class="body-text"[^>]*color:#d9e0df/);
+  assert.match(body,/<td bgcolor="#d9eea6"[^>]*background-color:#d9eea6[^>]*>\s*<a [^>]*;color:#080f17/);
+  assert.match(body,/class="footer"[^>]*;color:#a2afab/);
+  assert.match(body,/class="sub-link"[^>]*color:#f3f0e8/);
+ }
+});
+
 test('manuscript markup and link delimiters render as literal email text',()=>{
  const input={purpose:'issue',subject:'좌표 < 4 & 밝기',text:'GPU <조건> & 값\n두 번째 줄',date:'2026-11-03',url:`${SITE}/2026-11-03/today/?q=shader&theme=dark`};
  const message=renderEmail(input);
