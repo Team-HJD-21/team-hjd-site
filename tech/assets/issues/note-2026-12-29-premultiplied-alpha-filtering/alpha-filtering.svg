@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="720" viewBox="0 0 720 720" role="img" aria-label="Comparison of alpha filtering">
+<rect width="720" height="720" rx="20" fill="#080f17"/>
+<g font-family="sans-serif" fill="#f3f0e8" font-size="26">
+<text x="34" y="48" font-weight="bold" fill="#d9eea6">Two texels, one sample</text>
+<text x="34" y="81" font-size="21" fill="#a2afab">Linear RGBA · t = 0.5 · black background</text>
+<rect x="26" y="104" width="668" height="272" rx="14" fill="#13202c"/>
+<text x="46" y="139" font-weight="bold">01  Straight alpha</text>
+<rect x="48" y="160" width="72" height="57" rx="5" fill="#ff0000"/><text x="135" y="185" font-size="24">(1, 0, 0, 1)</text>
+<rect x="370" y="160" width="72" height="57" rx="5" fill="#0000ff" stroke="#a2afab" stroke-dasharray="6 5"/><text x="456" y="185" font-size="24">(0, 0, 1, 0)</text>
+<text x="135" y="210" font-size="19" fill="#a2afab">opaque</text><text x="456" y="210" font-size="19" fill="#a2afab">invisible RGB</text>
+<path d="M84 226 V240 H360 M406 226 V240 H360 V255" stroke="#a2afab" stroke-width="3" fill="none"/><path d="M350 247 L360 257 L370 247" fill="none" stroke="#d9eea6" stroke-width="3"/>
+<text x="46" y="283" font-size="24">Sample: (0.5, 0, 0.5, 0.5)</text>
+<text x="46" y="322" font-size="24" fill="#d9eea6">Result: (0.25, 0, 0.25)</text><rect x="522" y="294" width="132" height="55" rx="5" fill="#890089" stroke="#a2afab"/>
+<rect x="26" y="394" width="668" height="272" rx="14" fill="#13202c"/>
+<text x="46" y="429" font-weight="bold">02  Premultiplied alpha</text>
+<rect x="48" y="450" width="72" height="57" rx="5" fill="#ff0000"/><text x="135" y="475" font-size="24">(1, 0, 0, 1)</text>
+<rect x="370" y="450" width="72" height="57" rx="5" fill="#000000" stroke="#a2afab" stroke-dasharray="6 5"/><text x="456" y="475" font-size="24">(0, 0, 0, 0)</text>
+<text x="135" y="500" font-size="19" fill="#a2afab">opaque</text><text x="456" y="500" font-size="19" fill="#a2afab">zero contribution</text>
+<path d="M84 516 V530 H360 M406 516 V530 H360 V545" stroke="#a2afab" stroke-width="3" fill="none"/><path d="M350 537 L360 547 L370 537" fill="none" stroke="#d9eea6" stroke-width="3"/>
+<text x="46" y="573" font-size="24">Sample: (0.5, 0, 0, 0.5)</text>
+<text x="46" y="612" font-size="24" fill="#d9eea6">Result: (0.5, 0, 0)</text><rect x="522" y="584" width="132" height="55" rx="5" fill="#bc0000" stroke="#a2afab"/>
+<text x="34" y="698" font-size="19" fill="#a2afab">Dashed = hidden texel RGB · swatches use sRGB</text>
+</g></svg>

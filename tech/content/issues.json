@@ -1287,5 +1287,28 @@
       "technical-explainer"
     ],
     "publishedAt": "2026-12-28T02:57:00.052Z"
+  },
+  {
+    "id": "note-2026-12-29-premultiplied-alpha-filtering",
+    "slug": "premultiplied-alpha-filtering",
+    "title": "투명한 픽셀인데 왜 스프라이트 가장자리에 다른 색이 번질까요?",
+    "description": "텍스처 필터링에서 투명 텍셀의 RGB가 색 번짐을 일으키는 이유와 사전 곱셈 알파를 두 텍셀 예제로 설명합니다.",
+    "question": "투명한 픽셀인데 왜 스프라이트 가장자리에 다른 색이 번질까요?",
+    "summary": "알파가 0인 텍셀도 직선 RGB를 먼저 보간하면 주변 색에 영향을 줍니다. 텍셀별로 알파를 먼저 곱하는 표현과 Unity 블렌드 상태, 에셋 임포트의 선택을 살펴봅니다.",
+    "date": "2026-12-29",
+    "status": "scheduled",
+    "publishAt": "2026-12-29T11:57:00+09:00",
+    "source": "content/issues/note-2026-12-29-premultiplied-alpha-filtering.md",
+    "assetDirectory": "assets/issues/note-2026-12-29-premultiplied-alpha-filtering",
+    "coverImage": "alpha-filtering.svg",
+    "format": "기술 해설",
+    "tags": [
+      "rendering",
+      "shaders",
+      "unity",
+      "cpp",
+      "premultiplied-alpha",
+      "technical-explainer"
+    ]
   }
 ]

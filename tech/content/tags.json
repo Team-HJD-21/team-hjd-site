@@ -1149,5 +1149,18 @@
       "level of detail hysteresis",
       "LOD threshold hysteresis"
     ]
+  },
+  {
+    "id": "premultiplied-alpha",
+    "group": "기법·원리",
+    "ko": "사전 곱셈 알파",
+    "en": "Premultiplied Alpha",
+    "aliases": [
+      "프리멀티플라이드 알파",
+      "선곱 알파",
+      "PMA",
+      "associated alpha",
+      "alpha texture filtering"
+    ]
   }
 ]
