@@ -14,6 +14,10 @@ GitHub Actions 실행 생성, runner 시작, 원고 검사, 상태 커밋, Cloud
 
 `uncertain`, `pending`, `rejected`, `quota` 기록이 있으면 기존 receipt를 지우거나 새로운 호 ID로 다시 보내지 않습니다. Resend 기록과 오류를 운영자가 확인할 때까지 자동 반복을 중지합니다. 현재 복구는 **아직 시도하지 않은 수신자만** 처리하며, 기록이 남은 실패 건을 강제 재전송하지 않습니다.
 
+## 긴 호 ID에서 503이 났다면
+
+과거 조회는 호 ID가 43바이트 이상이면 D1 검색 패턴 제한을 넘었습니다. [재현 결과](RELIABILITY_AUDIT_20261229.md)를 확인해 주세요. 수정된 조회는 원래 ID를 그대로 사용합니다. 짧은 ID로 다시 만들면 기존 발송 기록과 분리되므로 금지합니다.
+
 ## 먼저 읽기 전용으로 조회해 주세요
 
 GitHub Actions에서 **Publish newsletter at noon KST → Run workflow → main**을 엽니다. `dry_run=true`를 유지하고 `receipt_issue_id` 하나에 기존 공개 호 ID를 입력합니다. 다른 입력은 전부 기본값입니다. 실행된 job이 `receipt_audit`이고 `release`와 `service_notice`가 skipped인지 확인합니다. 같은 작업은 운영자 CLI에서도 실행할 수 있습니다.

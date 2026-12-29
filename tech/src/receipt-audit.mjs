@@ -4,8 +4,15 @@ export const DAILY_MAIL_LIMIT = 90;
 export const DELIVERY_STAGES = new Set([
  'storage_init','manifest_fetch','manifest_decode','receipt_snapshot','capacity','audience',
  'reserve','quota','consent','render','message_store','provider_fetch','provider_rejected',
- 'provider_ambiguous','provider_decode','receipt_store','receipt_read','receipt_validate','remaining_read','usage_read','snapshot_changed','storage_limit','aggregate','date_changed'
+ 'provider_ambiguous','provider_decode','receipt_store','receipt_read','receipt_validate','remaining_read','usage_read','snapshot_changed','aggregate','date_changed'
 ]);
+
+// The primary key uses SQLite's binary order. ':' is immediately followed
+// by ';' in ASCII, so this range selects precisely "purpose:id:" + suffix.
+// D1 caps LIKE/GLOB patterns at 50 bytes, below the valid 80-byte ID size.
+export function receiptRange(purpose,id) {
+ return [purpose,`${purpose}:${id}:`,`${purpose}:${id};`];
+}
 
 export async function receiptSnapshot(db, id, now, originalCutoff = null, markStage = () => {}) {
  const prefix = `issue:${id}:`;
@@ -15,8 +22,8 @@ export async function receiptSnapshot(db, id, now, originalCutoff = null, markSt
  const totals = async () => {
   markStage('receipt_read');
   const {results}=await db.prepare(
-   "SELECT state, COUNT(*) AS n, COUNT(NULLIF(provider_id,'')) AS acknowledged, MIN(created_at) AS first_attempt FROM deliveries WHERE purpose=? AND receipt LIKE ? GROUP BY state ORDER BY state"
-  ).bind('issue',prefix+'%').all();
+   "SELECT state, COUNT(*) AS n, COUNT(NULLIF(provider_id,'')) AS acknowledged, MIN(created_at) AS first_attempt FROM deliveries WHERE purpose=? AND receipt>=? AND receipt<? GROUP BY state ORDER BY state"
+  ).bind(...receiptRange('issue',id)).all();
   markStage('receipt_validate');
   let cutoff=originalCutoff??now;
   const counts={existingReceipts:0,accepted:0,cancelled:0,pending:0,quota:0,rejected:0,uncertain:0};
