@@ -7,6 +7,7 @@ on:
     branches: [main]
   schedule:
     # Successful main validation starts the primary worker; cron is a fallback.
+    - cron: '37 2 * * *' # Warm prewritten issues even without a same-day main push.
     - cron: '57 2 * * *'
     - cron: '3,9,17,23 3 * * *'
     - cron: '47 3-13 * * *'
@@ -41,6 +42,10 @@ on:
         description: 'Recovery reason, 10-300 characters; no personal data or secrets'
         type: string
         required: false
+      receipt_issue_id:
+        description: 'Read-only receipt totals for one published issue within retention. Keep dry_run true.'
+        type: string
+        required: false
       service_notice_id:
         description: 'Exact approved one-time service notice ID. Use dry_run first.'
         type: string
@@ -58,7 +63,7 @@ jobs:
   release:
     if: >-
       github.ref == 'refs/heads/main' &&
-      (github.event_name != 'workflow_dispatch' || inputs.service_notice_id == '') &&
+      (github.event_name != 'workflow_dispatch' || (inputs.service_notice_id == '' && inputs.receipt_issue_id == '')) &&
       (github.event_name != 'workflow_run' ||
       (github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push' &&
@@ -92,7 +97,7 @@ jobs:
       - name: Install Pandoc before the timed release
         id: pandoc
         if: ${{ !cancelled() && steps.contracts.outcome == 'success' }}
-        run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends pandoc
+        run: node tech/scripts/cloudflare-build.mjs --prepare-pandoc
       - name: Arm an already-running worker until 11:57 KST
         id: warm
         run: node tech/scripts/warm-release.mjs
@@ -101,22 +106,26 @@ jobs:
         run: node tech/scripts/release.mjs --from-event
       - name: Build or inspect the exact issue before any publication
         id: build
-        if: steps.gate.outputs.changed == 'true' || steps.gate.outputs.dry_run == 'true'
+        if: steps.gate.outputs.changed == 'true' || steps.gate.outputs.dry_run == 'true' || steps.gate.outputs.send_authorized == 'true'
         working-directory: tech
         env:
           DRY_RUN: ${{ steps.gate.outputs.dry_run }}
           RELEASE_ISSUE_ID: ${{ steps.gate.outputs.issue_ids }}
         run: |
+          npm run validate
+          npm run build:cloudflare
           if [ "$DRY_RUN" = true ] && [ -n "$RELEASE_ISSUE_ID" ]; then
             npm run build -- "--preflight-issue=$RELEASE_ISSUE_ID"
-          else
-            npm run build
           fi
 
       - name: Publish the validated status change without force-pushing
         id: publish
-        if: steps.gate.outputs.changed == 'true'
+        if: steps.gate.outputs.changed == 'true' && steps.build.outcome == 'success'
+        env:
+          ISSUE_ID: ${{ steps.gate.outputs.issue_ids }}
+          EXPIRES_AT: ${{ steps.gate.outputs.expires_at }}
         run: |
+          node tools/ci/verify-release-candidate.mjs
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -- tech/content/issues.json
@@ -135,11 +144,24 @@ jobs:
         run: node tech/scripts/deliver.mjs --check
       - name: Deliver the live issue to confirmed subscribers
         id: deliver
-        if: steps.web.outcome == 'success' && steps.connection.outcome == 'success'
+        if: steps.gate.outputs.send_authorized == 'true' && steps.build.outcome == 'success' && steps.web.outcome == 'success' && steps.connection.outcome == 'success'
         env:
+          SEND_AUTHORIZED: ${{ steps.gate.outputs.send_authorized }}
+          EXPIRES_AT: ${{ steps.gate.outputs.expires_at }}
           ISSUE_IDS: ${{ steps.gate.outputs.issue_ids }}
           ISSUE_DATE: ${{ steps.gate.outputs.issue_date }}
         run: node tech/scripts/deliver.mjs
+      - name: Reconcile a published issue or failed delivery without another send
+        id: audit
+        if: >-
+          !cancelled() && steps.gate.outputs.issue_ids != '' && steps.gate.outputs.prior_recovery != 'true' &&
+          (steps.deliver.outcome == 'failure' ||
+          (steps.gate.outputs.send_authorized == 'false' && steps.gate.outputs.dry_run == 'false') ||
+          (steps.gate.outputs.dry_run == 'true' && steps.gate.outputs.already_published == 'true'))
+        env:
+          ISSUE_IDS: ${{ steps.gate.outputs.issue_ids }}
+          ISSUE_DATE: ${{ steps.gate.outputs.issue_date }}
+        run: node tech/scripts/deliver.mjs --audit
       - name: Read-only production article image Markdown ZIP and RSS inspection
         id: inspect
         if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.gate.outputs.issue_ids != '' && steps.gate.outputs.dry_run == 'true' }}
@@ -163,7 +185,7 @@ jobs:
         if: always()
         env:
           RESULT_KIND: release
-          REQUIRED_STEPS: checkout,node,contracts,pandoc,warm,gate${{ steps.gate.outputs.changed == 'true' && ',build,publish' || '' }}${{ steps.gate.outputs.issue_ids != '' && steps.gate.outputs.dry_run == 'false' && ',web,connection,deliver' || '' }}${{ steps.gate.outputs.issue_ids != '' && steps.gate.outputs.dry_run == 'true' && ',build,connection,inspect' || '' }}${{ steps.gate.outputs.prior_recovery == 'true' && steps.gate.outputs.dry_run == 'true' && ',prior_preview' || '' }}
+          REQUIRED_STEPS: checkout,node,contracts,pandoc,warm,gate${{ steps.gate.outputs.changed == 'true' && ',build,publish' || '' }}${{ steps.gate.outputs.issue_ids != '' && steps.gate.outputs.dry_run == 'false' && ',web,connection' || '' }}${{ steps.gate.outputs.send_authorized == 'true' && ',build,deliver' || '' }}${{ steps.gate.outputs.already_published == 'true' && steps.gate.outputs.send_authorized != 'true' && steps.gate.outputs.prior_recovery != 'true' && ',audit' || '' }}${{ steps.gate.outputs.issue_ids != '' && steps.gate.outputs.dry_run == 'true' && ',build,connection,inspect' || '' }}${{ steps.gate.outputs.prior_recovery == 'true' && steps.gate.outputs.dry_run == 'true' && ',prior_preview' || '' }}
           STEP_RESULTS: ${{ toJSON(steps) }}
           RESULT_PHASE: artifact
         run: |
@@ -189,7 +211,7 @@ jobs:
         if: always()
         env:
           RESULT_KIND: release
-          REQUIRED_STEPS: checkout,node,contracts,pandoc,warm,gate${{ steps.gate.outputs.changed == 'true' && ',build,publish' || '' }}${{ steps.gate.outputs.issue_ids != '' && steps.gate.outputs.dry_run == 'false' && ',web,connection,deliver' || '' }}${{ steps.gate.outputs.issue_ids != '' && steps.gate.outputs.dry_run == 'true' && ',build,connection,inspect' || '' }}${{ steps.gate.outputs.prior_recovery == 'true' && steps.gate.outputs.dry_run == 'true' && ',prior_preview' || '' }},result,upload_result
+          REQUIRED_STEPS: checkout,node,contracts,pandoc,warm,gate${{ steps.gate.outputs.changed == 'true' && ',build,publish' || '' }}${{ steps.gate.outputs.issue_ids != '' && steps.gate.outputs.dry_run == 'false' && ',web,connection' || '' }}${{ steps.gate.outputs.send_authorized == 'true' && ',build,deliver' || '' }}${{ steps.gate.outputs.already_published == 'true' && steps.gate.outputs.send_authorized != 'true' && steps.gate.outputs.prior_recovery != 'true' && ',audit' || '' }}${{ steps.gate.outputs.issue_ids != '' && steps.gate.outputs.dry_run == 'true' && ',build,connection,inspect' || '' }}${{ steps.gate.outputs.prior_recovery == 'true' && steps.gate.outputs.dry_run == 'true' && ',prior_preview' || '' }},result,upload_result
           STEP_RESULTS: ${{ toJSON(steps) }}
           RESULT_PHASE: final
         run: |
@@ -203,7 +225,7 @@ jobs:
           fi
 
   service_notice:
-    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.service_notice_id != ''
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.service_notice_id != '' && inputs.receipt_issue_id == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -222,3 +244,25 @@ jobs:
           NOTICE_ID: ${{ inputs.service_notice_id }}
           NOTICE_DRY_RUN: ${{ inputs.dry_run }}
         run: node tech/scripts/deliver.mjs --notice
+
+  receipt_audit:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.receipt_issue_id != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Reject mixed or unsafe dispatch inputs
+        if: ${{ !inputs.dry_run || inputs.confirm_recovery || inputs.allow_late || inputs.recovery_issue_id != '' || inputs.recovery_date != '' || inputs.recovery_reason != '' || inputs.service_notice_id != '' }}
+        run: exit 1
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '22'
+      - name: Read receipt totals only
+        env:
+          ISSUE_IDS: ${{ inputs.receipt_issue_id }}
+        run: node tech/scripts/deliver.mjs --audit

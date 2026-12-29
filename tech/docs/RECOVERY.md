@@ -1,6 +1,6 @@
 # 발행 장애와 안전한 수동 복구
 
-기준: 2026-11-26, Asia/Seoul. 기존 정오 목표와 D1/Resend 발송 경로를 유지하며 당일 발행을 우선합니다.
+2026년 12월 29일 한국 시각 기준입니다. 기존 정오 목표와 D1/Resend 발송 경로를 유지하며 당일 발행을 우선합니다.
 
 ## 무엇을 보완했나요?
 
@@ -14,6 +14,26 @@ GitHub Actions 실행 생성, runner 시작, 원고 검사, 상태 커밋, Cloud
 
 `uncertain`, `pending`, `rejected`, `quota` 기록이 있으면 기존 receipt를 지우거나 새로운 호 ID로 다시 보내지 않습니다. Resend 기록과 오류를 운영자가 확인할 때까지 자동 반복을 중지합니다. 현재 복구는 **아직 시도하지 않은 수신자만** 처리하며, 기록이 남은 실패 건을 강제 재전송하지 않습니다.
 
+## 먼저 읽기 전용으로 조회해 주세요
+
+GitHub Actions에서 **Publish newsletter at noon KST → Run workflow → main**을 엽니다. `dry_run=true`를 유지하고 `receipt_issue_id` 하나에 기존 공개 호 ID를 입력합니다. 다른 입력은 전부 기본값입니다. 실행된 job이 `receipt_audit`이고 `release`와 `service_notice`가 skipped인지 확인합니다. 같은 작업은 운영자 CLI에서도 실행할 수 있습니다.
+
+```sh
+gh workflow run publish-newsletter.yml --repo Team-HJD-21/team-hjd-site --ref main -f dry_run=true -f receipt_issue_id=EXISTING-ISSUE-ID
+```
+
+이 조회는 기존 main 발행 OIDC로 `/api/internal/check`만 호출합니다. 공개 호의 ID·날짜·콘텐츠 버전과 보관 범위를 대조합니다. D1 스키마 생성이나 만료 정리도 수행하지 않습니다. 발송 API에 검사 옵션을 직접 보내지 마세요. 30일이 지난 기록, 공개 버전 불일치, 조회 실패를 0건으로 처리하지 않습니다.
+
+|결과|조치|
+|---|---|
+|기록이 있고 remaining=0, unresolved=0|수락 및 취소 수를 구분해 종료합니다. 새로 보내지 않습니다.|
+|remaining>0, unresolved=0|누락 가능성입니다. 첫 시도 시점·동의 범위와 제공자 상태를 대조합니다. 명시적으로 승인된 당일 미시도 대상만 아래 순서로 복구합니다.|
+|unresolved>0 또는 응답 유실|시도를 멈춥니다. 운영자가 비공개 모니터 및 제공자 기록으로 확인합니다. pending·uncertain·rejected·quota를 지우거나 새 ID를 만들지 않습니다.|
+|기록 없음|조회 시점의 가입자 수만으로 과거 대상이나 무발송을 단정하지 않습니다. 이전 POST 여부, 발행일, 동의와 운영자 승인을 확인합니다.|
+|실행 없음·예약 중지·cancelled·필수 단계 skipped|성공으로 보고하지 않습니다. 최신 SHA와 실행 중 여부, 승인 만료, 실패 단계와 알림 설정을 점검합니다.|
+
+`manifest_fetch`·`manifest_decode`는 운영 글 확인, `receipt_snapshot`·`aggregate`는 DB 조회, `reserve`·`quota`·`consent`·`message_store`는 발송 준비, `provider_fetch`·`provider_ambiguous`·`provider_decode`는 제공자 응답 불명, `provider_rejected`는 거절, `receipt_store`는 수락 뒤 기록 저장 단계입니다. HTTP 503만으로 원인을 정하지 않습니다. 발송 응답이 유실되면 워크플로가 읽기 전용 확인을 시도하고 원래 실패는 유지합니다. 구버전에서 실패한 run을 재실행하면 구버전 코드가 사용될 수 있습니다.
+
 ## 방법 A: GitHub Run workflow
 
 Actions → **Publish newsletter at noon KST** → Run workflow → `main`에서 다음을 지정합니다.
@@ -25,7 +45,7 @@ Actions → **Publish newsletter at noon KST** → Run workflow → `main`에서
 - `recovery_date`: 오늘의 한국 날짜 `YYYY-MM-DD`.
 - `recovery_reason`: 운영자가 승인한 이유, 10~300자의 한 줄. 개인정보·키를 넣지 않습니다.
 
-검사 결과를 확인한 뒤 같은 대상으로 `dry_run=false`를 실행합니다. 대상이 어제·내일, draft·sample이거나 오늘 이미 다른 글이 공개됐다면 거절합니다. 자정이 지난 뒤 전날 글을 자동 복구하지 않습니다.
+호별 집계, 웹 상태 및 검사 단계가 실패한 이유까지 대조합니다. `remaining>0`으로 점검 작업이 실패한 경우에도 다른 오류가 없고 미시도 대상 복구가 별도로 승인된 경우에만 동일한 당일 ID로 새 `dry_run=false` 요청을 만듭니다. `receipt_issue_id`와 `service_notice_id`는 비워 둡니다. 대상이 어제·내일, draft·sample이거나 오늘 이미 다른 글이 공개됐다면 거절합니다. 자정이 지난 뒤 전날 글을 자동 복구하지 않습니다.
 
 ## 방법 B: 연결 도구에 workflow_dispatch가 없을 때
 
@@ -66,7 +86,7 @@ cron 실행은 이 요청 파일을 **읽지도 않습니다.** 남아 있는 �
 
 ## 12:07 ChatGPT 점검의 보조 실행
 
-유효한 당일 원고와 CI 성공이 확인됐고 자동 실행이 누락됐으며 진행 중 실행이 없다면, 점검 작업은 기존 실행 재시도 또는 방법 B를 사용할 수 있습니다. 같은 날에는 오후·저녁에도 처리합니다. 별도 요청 커밋은 기존 명시적 대상·사유·유효기간 검사를 유지합니다. 승인·쓰기·브랜치 보호로 막히면 사용자에게 실제 상태를 알립니다.
+유효한 당일 scheduled 원고와 CI 성공이 확인됐고 자동 실행이 누락됐으며 진행 중 실행이 없다면 기존 권한과 승인 범위 안에서만 방법 A 또는 B의 dry run부터 확인합니다. published 호는 자동 재전송하지 않습니다. 같은 날에는 오후·저녁에도 처리합니다. 별도 요청 커밋은 기존 명시적 대상·사유·유효기간 검사를 유지합니다. 승인·쓰기·브랜치 보호로 막히면 사용자에게 실제 상태를 알립니다.
 
 예약 조회가 정상이라는 것과 이 보조 경로가 무인으로 성공했다는 것은 다릅니다. 실제 예약 실행에서 쓰기 승인이 필요한지도 별도로 검증해야 합니다. 이 보조 경로는 GitHub cron과 다른 push 이벤트를 사용하지만 GitHub Actions 전체 장애나 Cloudflare·메일 제공자 장애까지 독립적으로 해결하지는 못합니다.
 
@@ -94,7 +114,9 @@ npm run build:cloudflare
 
 WORKFLOW_COMPLETION.md를 함께 확인합니다. 원고 검사·회사 배포·발행·모니터는 역할에 맞게 기동하고, 실패 후에도 독립 검사와 최종 진단 저장을 수행합니다. workflow-result artifact는 업무 단계 스냅샷이며 마지막 phase=final 로그/summary에 업로드 결과까지 기록합니다. 이 단계 결과만으로 공개·메일 성공이라 판단하지 않습니다.
 
-## 2026-12-27 한정 26일 호 복구 (별도 승인)
+## 만료된 2026-12-27 한정 복구 기록
+
+아래 내용은 과거 검증용입니다. 다시 사용하지 않습니다. 12월 26~29일 호 재전송과 과거 공지의 재사용은 허용되지 않습니다.
 
 기존 방법 B의 격리된 main push에만 `date: "2026-12-27"`, `priorIssueDate: "2026-12-26"`, `issueId: "note-2026-12-26-shared-flow-field"`, `allowLate: true`를 사용합니다. 승인 시작 및 종료는 27일 KST, 최대 1시간, 먼저 dryRun=true입니다. 원래 공개 호 내용 해시 2bb1def8c7780295f27f71cc146b4d155864cf178e85ef3db942452cc1d07b8b 및 26일 11:57 KST cutoff를 고정합니다. 서버는 기존 서명 검증을 통과한 push 토큰의 SHA에 있는 승인 파일을 확인합니다. 기존 receipt와 현재 활성/동의 조건을 유지하며 unresolved 또는 한도 부족 시 전송하지 않습니다. dry-run의 실제 운영 공개 및 집계 확인 뒤에만 새 requestId와 최신 base의 별도 승인 push를 실행합니다. 날짜가 지나면 예외는 무효입니다. 사과 안내는 기존 workflow_dispatch 전용으로 이 경로에 포함되지 않습니다. 이 PR 자체는 발송 승인이 아닙니다.
 

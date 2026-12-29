@@ -24,7 +24,7 @@ export function validateMetadata(tags, issues, { today = todayInSeoul() } = {}) 
     if (!Array.isArray(tag.aliases)) fail(`Invalid aliases: ${tag.id}`);
     for (const alias of tag.aliases) text(alias, 'tag alias', 150);
   }
-  const ids = new Set(), slugs = new Set();
+  const ids = new Set(), slugs = new Set(), publicationDays = new Set();
   for (const issue of issues) {
     if (!issue || typeof issue.id !== 'string' || !ID.test(issue.id) || issue.id.length > 80 || ids.has(issue.id)) fail('Issue IDs must be valid and unique.');
     ids.add(issue.id);
@@ -34,6 +34,10 @@ export function validateMetadata(tags, issues, { today = todayInSeoul() } = {}) 
     if (/[\r\n]/.test(issue.title)) fail(`Title must be one line: ${issue.id}`);
     if (!validDate(issue.date)) fail(`Invalid calendar date: ${issue.id}`);
     if (!['draft', 'scheduled', 'sample', 'published'].includes(issue.status)) fail(`Invalid status: ${issue.id}`);
+    if (['scheduled','published'].includes(issue.status)) {
+      if(publicationDays.has(issue.date))fail(`Multiple scheduled or published issues for ${issue.date}.`);
+      publicationDays.add(issue.date);
+    }
     if (issue.status === 'scheduled' && issue.publishAt !== `${issue.date}T11:57:00+09:00`) fail(`Scheduled issue requires publishAt at 11:57 Asia/Seoul: ${issue.id}`);
     if (issue.status === 'published' && issue.date > today) fail(`Future issue must remain draft: ${issue.id}`);
     if (issue.publishedAt !== undefined && (!Number.isFinite(Date.parse(issue.publishedAt)) || !/^\d{4}-\d{2}-\d{2}T/.test(issue.publishedAt) || new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(issue.publishedAt)) !== issue.date)) fail(`Invalid publishedAt: ${issue.id}`);

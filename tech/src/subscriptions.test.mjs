@@ -242,7 +242,8 @@ test('after a six-reader interruption only the seventh unattempted reader is pro
  await f.call('/api/subscribe',f.consent);await f.call('/api/confirm',{token:f.token()});
  const s=await f.db.prepare('SELECT * FROM subscribers').first();
  for(let i=1;i<=6;i++)await f.db.prepare('INSERT INTO subscribers(id,email_hash,email,status,consent_version,consent_at,privacy_consent,email_consent,overseas_consent,last_request,confirmed_at,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)').bind(`mock-${i}`,`hash-${i}`,`reader${i}@example.test`,'active',CONSENT_VERSION,s.consent_at,1,1,1,s.last_request,s.confirmed_at,s.created_at+i).run();
- const first=await (await f.call('/api/internal/deliver',{issueId:'note-2026-11-03'},headers)).json();assert.equal(first.queued,6);assert.equal(first.remaining,1);
+ const first=await (await f.call('/api/internal/deliver',{issueId:'note-2026-11-03'},headers)).json();assert.equal(first.queued,3);assert.equal(first.remaining,4);
+ const second=await (await f.call('/api/internal/deliver',{issueId:'note-2026-11-03'},headers)).json();assert.equal(second.queued,3);assert.equal(second.remaining,1);
  const recovery=await (await f.call('/api/internal/deliver',{issueId:'note-2026-11-03'},headers)).json();assert.equal(recovery.queued,1);assert.equal(recovery.remaining,0);assert.equal(recovery.unresolved,0);
  assert.equal(f.sent.length,8);assert.equal(new Set(f.sent.slice(1).map(m=>m.to[0])).size,7);
 });
@@ -282,7 +283,8 @@ test('quota receipt and a crash-pending receipt remain unresolved instead of bei
   if(state==='quota')await f.db.prepare("UPDATE limits SET count=90 WHERE bucket='mail:2026-11-03'").run();
   else {const s=await f.db.prepare('SELECT id FROM subscribers').first();await f.db.prepare("INSERT INTO deliveries VALUES(?,?,?,'pending',NULL,?)").bind(`issue:note-2026-11-03:${s.id}`,s.id,'issue',auth.now).run();}
   const result=await (await f.call('/api/internal/deliver',{issueId:'note-2026-11-03'},headers)).json();
-  assert.equal(result.unresolved,1);assert.equal(result.queued,0);assert.equal(f.sent.length,1);
+  assert.equal(result.unresolved,state==='quota'?0:1);assert.equal(result.queued,0);assert.equal(f.sent.length,1);
+  if(state==='quota'){assert.equal(result.remaining,1);assert.equal(result.stage,'capacity');}
  }
 });
 
@@ -430,5 +432,56 @@ test('bounded prior preview and connection probe never initialize or clean up pr
  assert.equal(f.db.raw.prepare('SELECT COUNT(*) AS n FROM deliveries').get().n,before);assert.equal(f.db.raw.prepare("SELECT count FROM limits WHERE bucket='expired-test'").get().count,1);
  f.db.exec=originalExec;f.db.batch=originalBatch;f.db.prepare=originalPrepare;
  assert.equal((await f.call('/api/internal/check',{},headers)).status,200);
- assert.equal(f.db.raw.prepare("SELECT count FROM limits WHERE bucket='expired-test'").get(),undefined);assert.equal(f.db.raw.prepare("SELECT receipt FROM deliveries WHERE receipt='old-test-receipt'").get(),undefined);
+ assert.equal(f.db.raw.prepare("SELECT count FROM limits WHERE bucket='expired-test'").get().count,1);
+ assert.ok(f.db.raw.prepare("SELECT receipt FROM deliveries WHERE receipt='old-test-receipt'").get());
+});
+
+test('authenticated audit uses only reads and distinguishes acceptance from missing, cancelled and uncertain records',async()=>{
+ const auth=await signedToken(),headers={authorization:`Bearer ${auth.token}`};
+ const issueId='note-2026-11-03',date='2026-11-03',contentVersion='a'.repeat(64);
+ const f=fixture({auth,priorIssue:{id:issueId,date,contentVersion}});
+ await f.call('/api/subscribe',f.consent);await f.call('/api/confirm',{token:f.token()});
+ for(const [i,state] of ['pending','queued','uncertain','rejected','quota','cancelled','queued'].entries()){
+  await f.db.prepare("INSERT INTO deliveries VALUES(?,?,'issue',?,?,?)").bind(`issue:${issueId}:test-${i}`,'mock',state,i===1?'secret-provider-id':null,auth.now).run();
+ }
+ const audit={audit:true,issueId,date,contentVersion};
+ f.db.raw.exec('PRAGMA query_only=1');
+ const check='/api/internal/check';
+ assert.equal((await f.call(check,audit)).status,401);
+ assert.equal((await f.call(check,{...audit,date:'2026-09-01'},headers)).status,409);
+ assert.equal((await f.call(check,{...audit,contentVersion:'b'.repeat(64)},headers)).status,409);
+ assert.equal((await f.call(check,{...audit,recipient:'forbidden'},headers)).status,400);
+ const counts=await (await f.call(check,audit,headers)).json();
+ assert.deepEqual(counts,{issueId,readOnly:true,existingReceipts:7,accepted:1,cancelled:1,remaining:1,unresolved:5,pending:1,uncertain:1,rejected:1,quota:1,appRemaining:89});
+ assert.equal(f.sent.length,1);
+});
+
+test('provider ambiguity, lost D1 ack and aggregation failure never permit a blind retry',async()=>{
+ for(const fault of ['provider_ambiguous','provider_decode','receipt_store','aggregate']){
+  const auth=await signedToken(),headers={authorization:`Bearer ${auth.token}`};
+  const f=fixture({auth,provider:(opts,sent)=>{
+   if(sent.length>1 && fault==='provider_ambiguous')return new Response(null,{status:503});
+   if(sent.length>1 && fault==='provider_decode')return Response.json({});
+   return Response.json({id:'provider-accepted'});
+  }});
+  await f.call('/api/subscribe',f.consent);await f.call('/api/confirm',{token:f.token()});
+  const prepare=f.db.prepare;
+  f.db.prepare=sql=>{
+   const q=prepare(sql);
+   if(fault==='receipt_store' && sql.includes("SET state='queued'")){
+    const save=q.run;
+    q.run=async()=>{await save();throw new Error('secret post-commit failure');};
+   }
+   if(fault==='aggregate' && sql.startsWith('SELECT COUNT(*) AS count FROM deliveries'))throw new Error('secret aggregate failure');
+   return q;
+  };
+  const send=()=>f.call('/api/internal/deliver',{issueId:'note-2026-11-03'},headers);
+  const response=await send();assert.equal(response.status,503);
+  const body=await response.json();assert.equal(body.stage,fault);assert.ok(!JSON.stringify(body).includes('secret'));
+  f.db.prepare=prepare;
+  const next=await (await send()).json();assert.equal(next.queued,0);
+  const saved=f.db.raw.prepare("SELECT state FROM deliveries WHERE purpose='issue'").get();
+  assert.equal(saved.state,fault.startsWith('provider')?'uncertain':'queued');
+  assert.equal(f.sent.length,2);
+ }
 });

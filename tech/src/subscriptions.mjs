@@ -1,3 +1,4 @@
+import {DAILY_MAIL_LIMIT, receiptSnapshot} from './receipt-audit.mjs';
 import {renderEmail} from './email-template.mjs';
 import {monitorSnapshot,encryptMonitorReport,redactMailTokens} from './monitor.mjs';
 import {FEEDBACK_SCHEMA} from './feedback.mjs';
@@ -26,7 +27,6 @@ CREATE TABLE IF NOT EXISTS mail_messages(receipt TEXT PRIMARY KEY,subject TEXT N
 `;
 const encoder = new TextEncoder();
 const initialized = new WeakMap();
-const DAILY_MAIL_LIMIT = 90;
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' } });
 const b64 = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/, '');
 const unb64 = s => Uint8Array.from(atob(s.replaceAll('-','+').replaceAll('_','/')), c => c.charCodeAt(0));
@@ -90,36 +90,52 @@ function normalizeEmail(value) {
  const email = value.trim().toLowerCase();
  return email.length <= 254 && /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\.[a-z]{2,63}$/.test(email) && !email.includes('..') ? email : null;
 }
-async function send(env, fetcher, db, {receipt, subscriber, purpose, now, subject, text, date, url, unsubscribe, recovery = null, clock = Date.now}) {
+async function send(env, fetcher, db, {receipt, subscriber, purpose, now, subject, text, date, url, unsubscribe, recovery = null, clock = Date.now, markStage = () => {}, cutoff = now}) {
  // An uncertain provider response is never retried automatically with a new receipt.
  if(recovery&&(!priorApproval(recovery,clock())||Date.parse(recovery.expiresAt)-clock()<20000))return 'uncertain';
+ markStage('reserve');
  const reserved = await db.prepare('INSERT OR IGNORE INTO deliveries(receipt,subscriber_id,purpose,state,created_at) VALUES(?,?,?,\'pending\',?)').bind(receipt,subscriber.id,purpose,now).run();
  if (!reserved.meta.changes) return 'duplicate';
  const day = new Date(now*1000).toISOString().slice(0,10);
+ markStage('quota');
  if (!await limited(db, `mail:${day}`, DAILY_MAIL_LIMIT, now+2*86400)) {
   await db.prepare("UPDATE deliveries SET state='quota' WHERE receipt=?").bind(receipt).run(); return 'quota';
  }
+ markStage('consent');
  const current = await db.prepare('SELECT status,confirmed_at,privacy_consent,email_consent,overseas_consent FROM subscribers WHERE id=?').bind(subscriber.id).first();
  const bulk = purpose === 'issue' || purpose === 'notice';
- if (!current || (bulk && current.status !== 'active') || (recovery && (current.confirmed_at==null || current.confirmed_at>PRIOR_ISSUE.cutoff || current.privacy_consent!==1 || current.email_consent!==1 || current.overseas_consent!==1))) {
+ if (!current || (bulk && (current.status !== 'active' || current.confirmed_at==null || current.confirmed_at>cutoff || current.privacy_consent!==1 || current.email_consent!==1 || current.overseas_consent!==1))) {
   await db.prepare("UPDATE deliveries SET state='cancelled' WHERE receipt=?").bind(receipt).run(); return 'cancelled';
  }
+ markStage('render');
  const message = renderEmail({purpose,subject,text,date,url,unsubscribe});
  const payload = {from:'겜붕이의 노트 <notes@news.teamhjd.com>',reply_to:'support@teamhjd.com',to:[subscriber.email],subject,...message};
  if (unsubscribe && bulk) payload.headers = {'List-Unsubscribe': `<${unsubscribe.replace('/subscription/unsubscribe/', '/api/unsubscribe')}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click'};
+ markStage('message_store');
  await db.prepare('INSERT OR IGNORE INTO mail_messages(receipt,subject,html,text,created_at) VALUES(?,?,?,?,?)').bind(receipt,subject,redactMailTokens(payload.html),redactMailTokens(payload.text),now).run();
  try {
   // A reserved pending receipt is deliberately preserved if the approval expires before the provider call.
   if(recovery&&(!priorApproval(recovery,clock())||Date.parse(recovery.expiresAt)-clock()<20000))return 'uncertain';
-  const response = await fetcher('https://api.resend.com/emails', {method:'POST',headers:{Authorization:`Bearer ${env.RESEND_API_KEY}`,'Content-Type':'application/json','Idempotency-Key':receipt},body:JSON.stringify(payload),signal:AbortSignal.timeout(15000)});
+  markStage('provider_fetch');
+  const response = await fetcher('https://api.resend.com/emails', {method:'POST',redirect:'manual',headers:{Authorization:`Bearer ${env.RESEND_API_KEY}`,'Content-Type':'application/json','Idempotency-Key':receipt},body:JSON.stringify(payload),signal:AbortSignal.timeout(15000)});
   if (!response.ok) {
-   await db.prepare("UPDATE deliveries SET state='rejected' WHERE receipt=?").bind(receipt).run(); return 'rejected';
+   const ambiguous = response.status >= 500 || response.status < 400 || [408,409].includes(response.status);
+   markStage(ambiguous?'provider_ambiguous':'provider_rejected');
+   const state=ambiguous?'uncertain':'rejected';
+   await db.prepare('UPDATE deliveries SET state=? WHERE receipt=?').bind(state,receipt).run();
+   return state;
   }
+  markStage('provider_decode');
   const result = await response.json();
-  if (typeof result.id !== 'string') throw new Error('missing_id');
-  await db.prepare("UPDATE deliveries SET state='queued',provider_id=? WHERE receipt=?").bind(result.id,receipt).run(); return 'queued';
+  if (typeof result.id !== 'string' || !result.id.trim()) throw new Error('missing_id');
+  // Never overwrite a committed acceptance if D1 lost the write response.
+  markStage('receipt_store');
+  const stored = await db.prepare("UPDATE deliveries SET state='queued',provider_id=? WHERE receipt=? AND state='pending'").bind(result.id,receipt).run();
+  if(stored.meta.changes!==1)throw new Error('receipt_not_saved');
+  return 'queued';
  } catch {
-  await db.prepare("UPDATE deliveries SET state='uncertain' WHERE receipt=?").bind(receipt).run(); return 'uncertain';
+  await db.prepare("UPDATE deliveries SET state='uncertain' WHERE receipt=? AND state='pending'").bind(receipt).run();
+  return 'uncertain';
  }
 }
 export async function verifyActionsToken(token, fetcher = fetch, now = Date.now()/1000, workflow = 'publish-newsletter.yml', expectedEvent) {
@@ -163,17 +179,34 @@ async function deliverToSubscribers(env, fetcher, pause, {purpose, id, subject, 
    return json({[key]:id,...counts,dryRun,appRemaining,existingReceipts,remaining:pending,unresolved:failures}, failures || appRemaining < pending ? 503 : 200);
   }
  }
- const {results} = await db.prepare(`SELECT id,email FROM subscribers WHERE ${eligible} ORDER BY created_at,id LIMIT 6`).bind(cutoff,prefix).all();
+ const regular = purpose==='issue' && !recovery;
+ if(regular){
+  markStage('receipt_snapshot');
+  const snapshot=await receiptSnapshot(db,id,now);
+  cutoff=snapshot.cutoff;
+  const {remaining,unresolved,appRemaining}=snapshot.counts;
+  if(unresolved||appRemaining<remaining)return json({[key]:id,...counts,remaining,unresolved,stage:unresolved?'receipt_snapshot':'capacity'},503);
+ }
+ markStage('audience');
+ const {results} = await db.prepare(`SELECT id,email FROM subscribers WHERE ${eligible} ORDER BY created_at,id LIMIT 3`).bind(cutoff,prefix).all();
+ let failedStage;
  for (const subscriber of results) {
+  if(regular && new Date(clock()+9*3600000).toISOString().slice(0,10)!==date) {
+   failedStage='date_changed';break;
+  }
   if(recovery&&!priorApproval(recovery,clock()))return json({[key]:id,...counts,remaining:await remaining(),unresolved:await unresolved()},409);
   const unsubscribe = `${SITE}/subscription/unsubscribe/?token=${subscriber.id}.${await sign(env.TOKEN_SECRET,`unsubscribe:${subscriber.id}`)}`;
-  const state = await send(env,fetcher,db,{receipt:`${prefix}${subscriber.id}`,subscriber,purpose,now,subject,text,date,url,unsubscribe,recovery,clock});
+  const state = await send(env,fetcher,db,{receipt:`${prefix}${subscriber.id}`,subscriber,purpose,now,subject,text,date,url,unsubscribe,recovery,clock,cutoff,
+   markStage:stage=>{markStage(stage);failedStage=stage;}});
+
   counts[state]++;
-  if ((purpose === 'notice'||recovery) && ['quota','rejected','uncertain'].includes(state)) break;
+  if (['quota','rejected','uncertain'].includes(state)) break;
+  failedStage=undefined;
   if (state === 'queued') await pause(1000);
  }
+ markStage('aggregate');
  const failures = await unresolved();
- return json({[key]:id,...counts,remaining:await remaining(),unresolved:failures}, failures || (recovery && counts.uncertain) ? 503 : 200);
+ return json({[key]:id,...counts,remaining:await remaining(),unresolved:failures,stage:failedStage}, failures || failedStage || counts.uncertain ? 503 : 200);
 }
 
 export async function handleSubscription(request, env, {fetcher=fetch, clock=()=>Date.now(), pause=ms=>new Promise(resolve=>setTimeout(resolve,ms))} = {}) {
@@ -189,12 +222,11 @@ export async function handleSubscription(request, env, {fetcher=fetch, clock=()=
  let data;
  try {data=oneClick ? {token:new URL(request.url).searchParams.get('token')} : await readJson(request);} catch {return json({error:'invalid_body'},400);}
  const db=env.DB;
- // These fixed codes are only selected after the signed internal request passes the prior-issue gate.
+ let stage;
  // Never return exception text, token, response body, SQL, addresses, or provider data.
  let priorStage=null;
  try {
-  // The bounded recovery preview must not run schema initialization or TTL cleanup.
-  // Other routes retain their existing initialization and expiry policy.
+  // Checks, monitor and previews never initialize tables or run TTL cleanup.
   const priorPreview=path==='/api/internal/deliver'&&data?.priorRecovery===true&&data?.dryRun===true;
   if(path==='/api/internal/check'&&data?.priorRecovery===true){
    const token=(request.headers.get('authorization')||'').replace(/^Bearer /,'');
@@ -205,12 +237,36 @@ export async function handleSubscription(request, env, {fetcher=fetch, clock=()=
    priorStage=null;
    return json({authenticated:true,databaseReady:true,mailConfigured:true,readOnly:true});
   }
-  if(!priorPreview)await init(db,now);
+  if(path==='/api/internal/check'){
+   stage='receipt_snapshot';
+   if(data?.audit===true){
+    if(Object.keys(data).length!==4||typeof data.issueId!=='string'||!/^[a-z0-9-]{1,80}$/.test(data.issueId)||
+       typeof data.contentVersion!=='string'||!/^[a-f0-9]{64}$/.test(data.contentVersion)||
+       typeof data.date!=='string'||!/^\d{4}-\d\d-\d\d$/.test(data.date))return json({error:'invalid_issue'},400);
+    const day=Date.parse(data.date+'T00:00:00+09:00')/1000;
+    if(!Number.isFinite(day)||day>now||now-day>=30*86400)return json({error:'outside_retention'},409);
+    stage='manifest_fetch';
+    const live=await fetcher(`${SITE}/publication.json`,{redirect:'manual',headers:{'Cache-Control':'no-cache'},signal:AbortSignal.timeout(10000)});
+    if(!live.ok)return json({error:'publication_unavailable'},503);
+    stage='manifest_decode';
+    const matches=(await live.json()).issues.filter(i=>i.id===data.issueId||i.date===data.date);
+    if(matches.length!==1||matches[0].date!==data.date||matches[0].id!==data.issueId||matches[0].contentVersion!==data.contentVersion)return json({error:'publication_version_mismatch'},409);
+    stage='receipt_snapshot';
+    const {counts}=await receiptSnapshot(db,data.issueId,now,data.issueId===PRIOR_ISSUE.id?PRIOR_ISSUE.cutoff:null);
+    return json({readOnly:true,issueId:data.issueId,...counts});
+   }
+   if(!data||Object.keys(data).length)return json({error:'invalid_body'},400);
+   for(const table of ['subscribers','deliveries','limits','mail_messages'])await db.prepare(`SELECT 1 FROM ${table} LIMIT 1`).first();
+   return json({authenticated:true,databaseReady:true,mailConfigured:true,readOnly:true});
+  }
+  if(!priorPreview && !(notice&&data?.dryRun===true) && path!=='/api/internal/monitor'){
+   stage='storage_init';
+   await init(db,now);
+  }
   if(path==='/api/internal/monitor'){
    try{return json(await encryptMonitorReport(await monitorSnapshot(db,{date:data.date,now,assets:env.ASSETS}),data.publicKey,data.requestId));}
    catch{return json({error:'invalid_monitor_request'},400);}
   }
-  if(path==='/api/internal/check') return json({authenticated:true,databaseReady:true,mailConfigured:true});
   if(path==='/api/subscription-status') {
    if(typeof data.token!=='string' || !/^[\w-]{43}$/.test(data.token)) return json({error:'invalid_token'},400);
    const session=await db.prepare('SELECT s.expires,u.status FROM subscription_sessions s LEFT JOIN subscribers u ON u.id=s.subscriber_id WHERE s.token_hash=?').bind(await digest(data.token)).first();
@@ -277,6 +333,7 @@ export async function handleSubscription(request, env, {fetcher=fetch, clock=()=
    return await deliverToSubscribers(env,fetcher,pause,{...selected,cutoff:selected.audienceCutoff,purpose:'notice',now,dryRun:data.dryRun});
   }
   if(internal) {
+   if(data?.audit!==undefined)return json({error:'invalid_body'},400);
    let recovery=null;
    if(data.priorRecovery!==undefined||data.dryRun!==undefined){
     if(path!=='/api/internal/deliver'||data.priorRecovery!==true||typeof data.dryRun!=='boolean'||Object.keys(data).length!==4||data.issueId!==PRIOR_ISSUE.id||data.contentVersion!==PRIOR_ISSUE.version)return json({error:'prior_recovery_unavailable'},409);
@@ -299,24 +356,26 @@ export async function handleSubscription(request, env, {fetcher=fetch, clock=()=
     if(!priorApproval(recovery,clock())||(!data.dryRun&&recovery.dryRun))return json({error:'prior_approval_validation_failed'},409);
    }
    if(typeof data.issueId!=='string' || !/^[a-z0-9-]{1,80}$/.test(data.issueId)) return json({error:'invalid_issue'},400);
+   stage='manifest_fetch';
    if(recovery)priorStage='prior_manifest_fetch_failed';
-   const response=await fetcher(`${SITE}/publication.json`,{headers:{'Cache-Control':'no-cache'},signal:AbortSignal.timeout(10000)});
+   const response=await fetcher(`${SITE}/publication.json`,{redirect:'manual',headers:{'Cache-Control':'no-cache'},signal:AbortSignal.timeout(10000)});
    if(!response.ok) return json({error:recovery?'prior_manifest_http_failed':'publication_unavailable'},503);
+   stage='manifest_decode';
    if(recovery)priorStage='prior_manifest_json_invalid';
    const manifest=await response.json();
    if(recovery&&!Array.isArray(manifest?.issues))return json({error:'prior_manifest_shape_invalid'},503);
    priorStage=null;
    const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(now*1000));
    const issueDate=recovery?PRIOR_ISSUE.date:today;
-   const matches=manifest.issues?.filter(i=>i.id===data.issueId&&i.date===issueDate)||[];
-   const issue=matches.length===1?matches[0]:undefined;
+   const matches=manifest.issues?.filter(i=>i.id===data.issueId||i.date===issueDate)||[];
+   const issue=matches.length===1&&matches[0].id===data.issueId&&matches[0].date===issueDate?matches[0]:undefined;
    if(recovery&&(issue?.url!==`${SITE}/${PRIOR_ISSUE.date}/${PRIOR_ISSUE.slug}/`||issue?.title!==PRIOR_ISSUE.title||issue?.summary!==PRIOR_ISSUE.summary))return json({error:'prior_manifest_issue_mismatch'},409);
    if(data.contentVersion!==undefined&&(!/^[a-f0-9]{64}$/.test(data.contentVersion)||issue?.contentVersion!==data.contentVersion))return json({error:'publication_version_mismatch'},409);
    if(!issue || typeof issue.title!=='string' || typeof issue.summary!=='string' || typeof issue.url!=='string' || !issue.url.startsWith(`${SITE}/${issueDate}/`) || !/^\/[0-9]{4}-[0-9]{2}-[0-9]{2}\/[a-z0-9-]+\/$/.test(new URL(issue.url).pathname) || new URL(issue.url).origin!==SITE) return json({error:'issue_not_live'},409);
    const releaseClock=Object.fromEntries(new Intl.DateTimeFormat('en',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(now*1000)).map(({type,value})=>[type,value]));
    if(Number(releaseClock.hour)*60+Number(releaseClock.minute)<11*60+57) return json({error:'before_release_time'},409);
-   return await deliverToSubscribers(env,fetcher,pause,{id:issue.id,purpose:'issue',now,cutoff:recovery?PRIOR_ISSUE.cutoff:now,recovery,clock,dryRun:recovery?data.dryRun:false,subject:issue.title.slice(0,180),text:issue.summary.slice(0,4000),date:issue.date,url:issue.url,markStage:recovery?stage=>{priorStage=stage;}:undefined});
+   return await deliverToSubscribers(env,fetcher,pause,{id:issue.id,purpose:'issue',now,cutoff:recovery?PRIOR_ISSUE.cutoff:now,recovery,clock,dryRun:recovery?data.dryRun:false,subject:issue.title.slice(0,180),text:issue.summary.slice(0,4000),date:issue.date,url:issue.url,markStage:code=>{if(code?.startsWith('prior_')||code===null)priorStage=code;else stage=code;}});
   }
   return json({error:'not_found'},404);
- } catch {return json({error:priorStage||'service_unavailable',message:'잠시 후 다시 시도해 주세요.'},503);}
+ } catch {return json({error:priorStage||'service_unavailable',...(internal&&!priorStage&&stage?{stage}:{}),message:'잠시 후 다시 시도해 주세요.'},503);}
 }
