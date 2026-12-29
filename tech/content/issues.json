@@ -1296,7 +1296,7 @@
     "question": "투명한 픽셀인데 왜 스프라이트 가장자리에 다른 색이 번질까요?",
     "summary": "알파가 0인 텍셀도 직선 RGB를 먼저 보간하면 주변 색에 영향을 줍니다. 텍셀별로 알파를 먼저 곱하는 표현과 Unity 블렌드 상태, 에셋 임포트의 선택을 살펴봅니다.",
     "date": "2026-12-29",
-    "status": "scheduled",
+    "status": "published",
     "publishAt": "2026-12-29T11:57:00+09:00",
     "source": "content/issues/note-2026-12-29-premultiplied-alpha-filtering.md",
     "assetDirectory": "assets/issues/note-2026-12-29-premultiplied-alpha-filtering",
@@ -1309,6 +1309,7 @@
       "cpp",
       "premultiplied-alpha",
       "technical-explainer"
-    ]
+    ],
+    "publishedAt": "2026-12-29T03:35:05.179Z"
   }
 ]
