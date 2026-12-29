@@ -1,4 +1,4 @@
-import {DAILY_MAIL_LIMIT, receiptSnapshot} from './receipt-audit.mjs';
+import {DAILY_MAIL_LIMIT, receiptSnapshot, receiptRange} from './receipt-audit.mjs';
 import {renderEmail} from './email-template.mjs';
 import {monitorSnapshot,encryptMonitorReport,redactMailTokens} from './monitor.mjs';
 import {FEEDBACK_SCHEMA} from './feedback.mjs';
@@ -162,7 +162,7 @@ async function deliverToSubscribers(env, fetcher, pause, {purpose, id, subject, 
  const eligible = "status='active' AND confirmed_at<=? AND privacy_consent=1 AND email_consent=1 AND overseas_consent=1 AND NOT EXISTS(SELECT 1 FROM deliveries WHERE receipt=? || subscribers.id)";
  const counts = {queued:0,duplicate:0,quota:0,rejected:0,uncertain:0,cancelled:0};
  const remaining = async () => (await db.prepare(`SELECT COUNT(*) AS count FROM subscribers WHERE ${eligible}`).bind(cutoff,prefix).first()).count;
- const unresolved = async () => (await db.prepare("SELECT COUNT(*) AS count FROM deliveries WHERE purpose=? AND receipt LIKE ? AND state IN ('quota','rejected','uncertain','pending')").bind(purpose,`${prefix}%`).first()).count;
+ const unresolved = async () => (await db.prepare("SELECT COUNT(*) AS count FROM deliveries WHERE purpose=? AND receipt>=? AND receipt<? AND state IN ('quota','rejected','uncertain','pending')").bind(...receiptRange(purpose,id)).first()).count;
  if (purpose === 'notice' || recovery) {
   const day = new Date(now*1000).toISOString().slice(0,10);
   markStage('prior_capacity_query_failed');
@@ -173,7 +173,7 @@ async function deliverToSubscribers(env, fetcher, pause, {purpose, id, subject, 
   markStage('prior_unresolved_query_failed');
   const failures = await unresolved();
   markStage('prior_receipt_query_failed');
-  const existingReceipts = (await db.prepare('SELECT COUNT(*) AS count FROM deliveries WHERE purpose=? AND receipt LIKE ?').bind(purpose,`${prefix}%`).first()).count;
+  const existingReceipts = (await db.prepare('SELECT COUNT(*) AS count FROM deliveries WHERE purpose=? AND receipt>=? AND receipt<?').bind(...receiptRange(purpose,id)).first()).count;
   markStage(null);
   if (dryRun || failures || appRemaining < pending) {
    return json({[key]:id,...counts,dryRun,appRemaining,existingReceipts,remaining:pending,unresolved:failures}, failures || appRemaining < pending ? 503 : 200);
@@ -182,7 +182,7 @@ async function deliverToSubscribers(env, fetcher, pause, {purpose, id, subject, 
  const regular = purpose==='issue' && !recovery;
  if(regular){
   markStage('receipt_snapshot');
-  const snapshot=await receiptSnapshot(db,id,now);
+  const snapshot=await receiptSnapshot(db,id,now,null,markStage);
   cutoff=snapshot.cutoff;
   const {remaining,unresolved,appRemaining}=snapshot.counts;
   if(unresolved||appRemaining<remaining)return json({[key]:id,...counts,remaining,unresolved,stage:unresolved?'receipt_snapshot':'capacity'},503);
@@ -252,7 +252,7 @@ export async function handleSubscription(request, env, {fetcher=fetch, clock=()=
     const matches=(await live.json()).issues.filter(i=>i.id===data.issueId||i.date===data.date);
     if(matches.length!==1||matches[0].date!==data.date||matches[0].id!==data.issueId||matches[0].contentVersion!==data.contentVersion)return json({error:'publication_version_mismatch'},409);
     stage='receipt_snapshot';
-    const {counts}=await receiptSnapshot(db,data.issueId,now,data.issueId===PRIOR_ISSUE.id?PRIOR_ISSUE.cutoff:null);
+    const {counts}=await receiptSnapshot(db,data.issueId,now,data.issueId===PRIOR_ISSUE.id?PRIOR_ISSUE.cutoff:null,code=>{stage=code;});
     return json({readOnly:true,issueId:data.issueId,...counts});
    }
    if(!data||Object.keys(data).length)return json({error:'invalid_body'},400);

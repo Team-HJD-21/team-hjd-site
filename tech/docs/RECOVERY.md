@@ -14,6 +14,10 @@ GitHub Actions 실행 생성, runner 시작, 원고 검사, 상태 커밋, Cloud
 
 `uncertain`, `pending`, `rejected`, `quota` 기록이 있으면 기존 receipt를 지우거나 새로운 호 ID로 다시 보내지 않습니다. Resend 기록과 오류를 운영자가 확인할 때까지 자동 반복을 중지합니다. 현재 복구는 **아직 시도하지 않은 수신자만** 처리하며, 기록이 남은 실패 건을 강제 재전송하지 않습니다.
 
+## 긴 호 ID에서 503이 났다면
+
+과거 조회는 호 ID가 43바이트 이상이면 D1 검색 패턴 제한을 넘었습니다. [재현 결과](RELIABILITY_AUDIT_20261229.md)를 확인해 주세요. 수정된 조회는 원래 ID를 그대로 사용합니다. 짧은 ID로 다시 만들면 기존 발송 기록과 분리되므로 금지합니다.
+
 ## 먼저 읽기 전용으로 조회해 주세요
 
 GitHub Actions에서 **Publish newsletter at noon KST → Run workflow → main**을 엽니다. `dry_run=true`를 유지하고 `receipt_issue_id` 하나에 기존 공개 호 ID를 입력합니다. 다른 입력은 전부 기본값입니다. 실행된 job이 `receipt_audit`이고 `release`와 `service_notice`가 skipped인지 확인합니다. 같은 작업은 운영자 CLI에서도 실행할 수 있습니다.
@@ -32,7 +36,7 @@ gh workflow run publish-newsletter.yml --repo Team-HJD-21/team-hjd-site --ref ma
 |기록 없음|조회 시점의 가입자 수만으로 과거 대상이나 무발송을 단정하지 않습니다. 이전 POST 여부, 발행일, 동의와 운영자 승인을 확인합니다.|
 |실행 없음·예약 중지·cancelled·필수 단계 skipped|성공으로 보고하지 않습니다. 최신 SHA와 실행 중 여부, 승인 만료, 실패 단계와 알림 설정을 점검합니다.|
 
-`manifest_fetch`·`manifest_decode`는 운영 글 확인, `receipt_snapshot`·`aggregate`는 DB 조회, `reserve`·`quota`·`consent`·`message_store`는 발송 준비, `provider_fetch`·`provider_ambiguous`·`provider_decode`는 제공자 응답 불명, `provider_rejected`는 거절, `receipt_store`는 수락 뒤 기록 저장 단계입니다. HTTP 503만으로 원인을 정하지 않습니다. 발송 응답이 유실되면 워크플로가 읽기 전용 확인을 시도하고 원래 실패는 유지합니다. 구버전에서 실패한 run을 재실행하면 구버전 코드가 사용될 수 있습니다.
+`manifest_fetch`·`manifest_decode`는 운영 글 확인, `receipt_read`·`receipt_validate`는 기록 조회 및 검증, `remaining_read`·`usage_read`는 대상과 한도 조회, `snapshot_changed`는 조회 중 원장 변경, `receipt_snapshot`·`aggregate`는 DB 집계, `reserve`·`quota`·`consent`·`message_store`는 발송 준비, `provider_fetch`·`provider_ambiguous`·`provider_decode`는 제공자 응답 불명, `provider_rejected`는 거절, `receipt_store`는 수락 뒤 기록 저장 단계입니다. HTTP 503만으로 원인을 정하지 않습니다. 발송 응답이 유실되면 워크플로가 읽기 전용 확인을 시도하고 원래 실패는 유지합니다. 구버전에서 실패한 run을 재실행하면 구버전 코드가 사용될 수 있습니다.
 
 ## 방법 A: GitHub Run workflow
 

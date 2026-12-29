@@ -402,7 +402,7 @@ test('authenticated prior preview isolates approval, manifest and aggregate faul
   assert.equal(result.status,status,code);const data=await result.json();assert.equal(data.error,code);assert.ok(!JSON.stringify(data).includes('private@example.test'));assert.equal(f.sent.length,0);
   assert.equal(f.db.raw.prepare('SELECT COUNT(*) AS n FROM deliveries').get().n,0);
  }
- for(const [query,code] of [['SELECT count FROM limits','prior_capacity_query_failed'],['SELECT COUNT(*) AS count FROM subscribers','prior_cohort_query_failed'],["state IN ('quota','rejected','uncertain','pending')",'prior_unresolved_query_failed'],['SELECT COUNT(*) AS count FROM deliveries WHERE purpose=? AND receipt LIKE ?','prior_receipt_query_failed']]){
+ for(const [query,code] of [['SELECT count FROM limits','prior_capacity_query_failed'],['SELECT COUNT(*) AS count FROM subscribers','prior_cohort_query_failed'],["state IN ('quota','rejected','uncertain','pending')",'prior_unresolved_query_failed'],['SELECT COUNT(*) AS count FROM deliveries WHERE purpose=? AND receipt>=? AND receipt<?','prior_receipt_query_failed']]){
   const f=fixture({auth,priorRequest,priorIssue,initialTime:new Date(start*1000).toISOString()});
   await f.db.exec(SCHEMA);
   const prepare=f.db.prepare.bind(f.db);f.db.prepare=sql=>(code==='prior_receipt_query_failed'?sql===query:sql.includes(query))?fail():prepare(sql);
@@ -483,5 +483,57 @@ test('provider ambiguity, lost D1 ack and aggregation failure never permit a bli
   const saved=f.db.raw.prepare("SELECT state FROM deliveries WHERE purpose='issue'").get();
   assert.equal(saved.state,fault.startsWith('provider')?'uncertain':'queued');
   assert.equal(f.sent.length,2);
+ }
+});
+
+test('production-style read-only receipt totals reject D1 faults and concurrent inserts with precise safe stages',async()=>{
+ const auth=await signedToken(),headers={authorization:`Bearer ${auth.token}`};
+ const issueId='note-2026-11-03',date='2026-11-03',contentVersion='a'.repeat(64);
+ const f=fixture({auth,priorIssue:{id:issueId,date,contentVersion}});
+ f.db.raw.exec(SCHEMA);
+ const prepare=f.db.prepare;
+ for(const stage of ['receipt_read','remaining_read','usage_read','snapshot_changed']){
+  let reads=0;
+  f.db.prepare=sql=>{
+   assert.ok(sql.startsWith('SELECT '));
+   if(sql.includes('GROUP BY state')){
+    if(stage==='receipt_read')throw new Error('internal secret');
+    if(stage==='snapshot_changed'&&++reads===2)f.db.raw.exec(`INSERT INTO deliveries VALUES('issue:${issueId}:test','id','issue','pending',NULL,1)`);
+   }
+   if(stage==='remaining_read'&&sql.includes('FROM subscribers'))throw new Error('internal secret');
+   if(stage==='usage_read'&&sql.includes('FROM limits'))throw new Error('internal secret');
+   return prepare(sql);
+  };
+  const response=await f.call('/api/internal/check',{audit:true,issueId,date,contentVersion},headers);
+  const data=await response.json();assert.equal(response.status,503);assert.equal(data.stage,stage);
+  assert.equal(JSON.stringify(data).includes('secret'),false);
+ }
+ assert.equal(f.sent.length,0);
+});
+
+test('D1 50-byte pattern boundary: 42, 43, 45 and 80 byte IDs keep exact receipts across batches',async()=>{
+ const auth=await signedToken(),headers={authorization:`Bearer ${auth.token}`};
+ for(const id of ['a'.repeat(42),'a'.repeat(43),'note-2026-12-29-premultiplied-alpha-filtering','a'.repeat(80)]){
+  const date='2026-11-03',contentVersion='a'.repeat(64);
+  const f=fixture({auth,priorIssue:{id,date,title:'Long ID',summary:'offline',url:SITE+'/'+date+'/offline/',contentVersion}});
+  await f.call('/api/subscribe',f.consent);await f.call('/api/confirm',{token:f.token()});
+  const s=await f.db.prepare('SELECT * FROM subscribers').first();
+  for(let i=1;i<7;i++)await f.db.prepare('INSERT INTO subscribers(id,email_hash,email,status,consent_version,consent_at,privacy_consent,email_consent,overseas_consent,last_request,confirmed_at,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)').bind(`mock-${i}`,`hash-${i}`,`reader${i}@example.test`,'active',CONSENT_VERSION,s.consent_at,1,1,1,s.last_request,s.confirmed_at,s.created_at+i).run();
+  for(const other of [id+'-other',id.slice(1)])await f.db.prepare("INSERT INTO deliveries VALUES(?,?,'issue','uncertain',NULL,?)").bind(`issue:${other}:test`,'other',auth.now).run();
+  const prepare=f.db.prepare;
+  f.db.prepare=sql=>{
+   if(/\b(LIKE|GLOB)\b/i.test(sql))throw new Error('Never build a D1 pattern from an issue ID');
+   return prepare(sql);
+  };
+  const target={issueId:id,contentVersion};
+  for(const [queued,remaining] of [[3,4],[3,1],[1,0],[0,0]]){
+   const response=await f.call('/api/internal/deliver',target,headers);
+   assert.equal(response.status,200);
+   const counts=await response.json();
+   assert.equal(counts.queued,queued);assert.equal(counts.remaining,remaining);assert.equal(counts.unresolved,0);
+  }
+  const audit=await (await f.call('/api/internal/check',{...target,date,audit:true},headers)).json();
+  assert.equal(audit.accepted,7);assert.equal(audit.remaining,0);assert.equal(audit.unresolved,0);
+  assert.equal(f.sent.length,8);
  }
 });
