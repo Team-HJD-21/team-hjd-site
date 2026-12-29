@@ -83,6 +83,12 @@ jobs:
         if: ${{ !cancelled() && steps.pandoc.outcome == 'success' }}
         working-directory: tech
         run: npm run build:cloudflare -- --build-only --check-scheduled
+      - name: Verify today's isolated published state with the full production suite
+        id: published_state
+        if: ${{ !cancelled() && steps.pandoc.outcome == 'success' }}
+        env:
+          PREFLIGHT_PR_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: node tools/ci/published-state-preflight.mjs
       - name: Verify the prior incident production article without credentials or email
         id: incident_publication
         if: github.event_name == 'pull_request' && github.head_ref == 'ops/dec27-bounded-prior-recovery' && steps.build.outcome == 'success'
@@ -103,7 +109,7 @@ jobs:
         if: always()
         env:
           RESULT_KIND: validation
-          REQUIRED_STEPS: checkout,node,content,tests,pandoc,build,site_artifact${{ github.event_name == 'pull_request' && github.head_ref == 'ops/dec27-bounded-prior-recovery' && ',incident_publication' || '' }}
+          REQUIRED_STEPS: checkout,node,content,tests,pandoc,build,published_state,site_artifact${{ github.event_name == 'pull_request' && github.head_ref == 'ops/dec27-bounded-prior-recovery' && ',incident_publication' || '' }}
           STEP_RESULTS: ${{ toJSON(steps) }}
           RESULT_PHASE: artifact
         run: |
@@ -129,7 +135,7 @@ jobs:
         if: always()
         env:
           RESULT_KIND: validation
-          REQUIRED_STEPS: checkout,node,content,tests,pandoc,build,site_artifact${{ github.event_name == 'pull_request' && github.head_ref == 'ops/dec27-bounded-prior-recovery' && ',incident_publication' || '' }},result,upload_result
+          REQUIRED_STEPS: checkout,node,content,tests,pandoc,build,published_state,site_artifact${{ github.event_name == 'pull_request' && github.head_ref == 'ops/dec27-bounded-prior-recovery' && ',incident_publication' || '' }},result,upload_result
           STEP_RESULTS: ${{ toJSON(steps) }}
           RESULT_PHASE: final
         run: |
