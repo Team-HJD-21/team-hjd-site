@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {handleSubscription,CONSENT_VERSION,SITE,verifyActionsToken,SCHEMA} from './subscriptions.mjs';
 import {renderEmail} from './email-template.mjs';
+import {auditReceipts,checkConnection,deliverBatches} from '../scripts/delivery-client.mjs';
 import {DELAY_NOTICE, DECEMBER_26_NOTICE} from './delay-notice.mjs';
+const regularTarget={issueId:'note-2026-11-03',contentVersion:'c'.repeat(64)};
 function database() {
  const raw=new DatabaseSync(':memory:');
  const db={raw,async exec(sql){raw.exec(sql);},async batch(statements){raw.exec('BEGIN');try{const results=[];for(const s of statements)results.push(await s.run());raw.exec('COMMIT');return results;}catch(e){raw.exec('ROLLBACK');throw e;}},prepare(sql){let args=[];const s=raw.prepare(sql);return {bind(...v){args=v;return this;},async run(){return {meta:{changes:Number(s.run(...args).changes)}};},async first(){return s.get(...args)||null;},async all(){return {results:s.all(...args)};}};}};
@@ -27,7 +29,7 @@ function fixture({provider='ok',auth,initialTime='2026-11-03T03:00:00Z',priorReq
   if(priorFault && (url.startsWith('https://raw.githubusercontent.com/Team-HJD-21/team-hjd-site/')||url.endsWith('/publication.json'))){const fault=await priorFault(url,options);if(fault)return fault;}
   if(url.startsWith('https://raw.githubusercontent.com/Team-HJD-21/team-hjd-site/'))return Response.json(priorRequest);
   if(url.endsWith('/publication.json')&&priorIssue)return Response.json({issues:[priorIssue]});
-  if(url.endsWith('/publication.json'))return Response.json({issues:[{id:'note-2026-11-03',date:'2026-11-03',title:'오늘의 글입니다',summary:'게임 개발을 알아볼까요?',url:`${SITE}/2026-11-03/today/`}]});
+  if(url.endsWith('/publication.json'))return Response.json({issues:[{id:'note-2026-11-03',date:'2026-11-03',contentVersion:regularTarget.contentVersion,title:'오늘의 글입니다',summary:'게임 개발을 알아볼까요?',url:`${SITE}/2026-11-03/today/`}]});
   assert.equal(url,'https://api.resend.com/emails');sent.push(JSON.parse(options.body));
   if(typeof provider==='function')return provider(options,sent);
   if(provider==='lost')throw new Error('lost response');
@@ -168,10 +170,10 @@ test('the notice fails before sending when the eligible audience exceeds the sha
 test('only confirmed readers receive an issue; receipts prevent duplicates and unsubscribe deletes email',async()=>{
  const auth=await signedToken(),f=fixture({auth}),headers={authorization:`Bearer ${auth.token}`};
  await f.call('/api/subscribe',f.consent);
- assert.equal((await f.call('/api/internal/deliver',{issueId:'note-2026-11-03'},headers)).status,200);assert.equal(f.sent.length,1);
+ assert.equal((await f.call('/api/internal/deliver',regularTarget,headers)).status,200);assert.equal(f.sent.length,1);
  await f.call('/api/confirm',{token:f.token()});
- const first=await f.call('/api/internal/deliver',{issueId:'note-2026-11-03'},headers);assert.equal(first.status,200);assert.equal((await first.json()).queued,1);
- const second=await f.call('/api/internal/deliver',{issueId:'note-2026-11-03'},headers);assert.equal(second.status,200);assert.equal(f.sent.length,2);
+ const first=await f.call('/api/internal/deliver',regularTarget,headers);assert.equal(first.status,200);assert.equal((await first.json()).queued,1);
+ const second=await f.call('/api/internal/deliver',regularTarget,headers);assert.equal(second.status,200);assert.equal(f.sent.length,2);
  const token=new URL(f.sent[1].text.match(/구독 해지: (.+)/)[1]).searchParams.get('token');
  assert.equal((await f.call('/api/unsubscribe',{token:token+'wrong'})).status,400);
  assert.equal((await f.call('/api/unsubscribe',{token})).status,200);assert.equal((await f.db.prepare('SELECT COUNT(*) AS n FROM subscribers').first()).n,0);
@@ -183,7 +185,7 @@ test('regular email renders the live issue information in HTML and plain text wi
  const f=fixture({auth});
  await f.call('/api/subscribe',f.consent);
  await f.call('/api/confirm',{token:f.token()});
- assert.equal((await f.call('/api/internal/deliver',{issueId:'note-2026-11-03'},{authorization:`Bearer ${auth.token}`})).status,200);
+ assert.equal((await f.call('/api/internal/deliver',regularTarget,{authorization:`Bearer ${auth.token}`})).status,200);
  const issueMail=f.sent[1];
  assert.equal(issueMail.subject,'오늘의 글입니다');
  assert.match(issueMail.html,/2026년 11월 3일 · 오늘의 게임 개발 노트/);
@@ -216,19 +218,19 @@ test('issue delivery starts at 11:57 Seoul and the 12:03 retry does not send it 
  const auth=await signedToken({iat:issuedAt,nbf:issuedAt-1,exp:issuedAt+900}),f=fixture({auth}),headers={authorization:`Bearer ${auth.token}`};
  f.advance(-181); // 11:56:59 Asia/Seoul.
  await f.call('/api/subscribe',f.consent);await f.call('/api/confirm',{token:f.token()});
- const early=await f.call('/api/internal/deliver',{issueId:'note-2026-11-03'},headers);
+ const early=await f.call('/api/internal/deliver',regularTarget,headers);
  assert.equal(early.status,409);assert.equal((await early.json()).error,'before_release_time');assert.equal(f.sent.length,1);
  f.advance(1); // 11:57:00 Asia/Seoul.
- const first=await f.call('/api/internal/deliver',{issueId:'note-2026-11-03'},headers);
+ const first=await f.call('/api/internal/deliver',regularTarget,headers);
  assert.equal(first.status,200);assert.equal((await first.json()).queued,1);assert.equal(f.sent.length,2);
  f.advance(360); // 12:03:00 Asia/Seoul.
- const retry=await f.call('/api/internal/deliver',{issueId:'note-2026-11-03'},headers);
+ const retry=await f.call('/api/internal/deliver',regularTarget,headers);
  assert.equal(retry.status,200);assert.equal((await retry.json()).queued,0);assert.equal(f.sent.length,2);
  assert.equal((await f.db.prepare("SELECT COUNT(*) AS n FROM deliveries WHERE purpose='issue'").first()).n,1);
 });
 test('untrusted delivery requests and unknown or stale issues are rejected',async()=>{
- const f=fixture();assert.equal((await f.call('/api/internal/deliver',{issueId:'note-2026-11-03'})).status,401);
- const auth=await signedToken(),g=fixture({auth});assert.equal((await g.call('/api/internal/deliver',{issueId:'unknown'},{authorization:`Bearer ${auth.token}`})).status,409);
+ const f=fixture();assert.equal((await f.call('/api/internal/deliver',regularTarget)).status,401);
+ const auth=await signedToken(),g=fixture({auth});assert.equal((await g.call('/api/internal/deliver',{...regularTarget,issueId:'unknown'},{authorization:`Bearer ${auth.token}`})).status,409);
 });
 
 test('manifest content version mismatch blocks provider calls',async()=>{
@@ -242,9 +244,9 @@ test('after a six-reader interruption only the seventh unattempted reader is pro
  await f.call('/api/subscribe',f.consent);await f.call('/api/confirm',{token:f.token()});
  const s=await f.db.prepare('SELECT * FROM subscribers').first();
  for(let i=1;i<=6;i++)await f.db.prepare('INSERT INTO subscribers(id,email_hash,email,status,consent_version,consent_at,privacy_consent,email_consent,overseas_consent,last_request,confirmed_at,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)').bind(`mock-${i}`,`hash-${i}`,`reader${i}@example.test`,'active',CONSENT_VERSION,s.consent_at,1,1,1,s.last_request,s.confirmed_at,s.created_at+i).run();
- const first=await (await f.call('/api/internal/deliver',{issueId:'note-2026-11-03'},headers)).json();assert.equal(first.queued,3);assert.equal(first.remaining,4);
- const second=await (await f.call('/api/internal/deliver',{issueId:'note-2026-11-03'},headers)).json();assert.equal(second.queued,3);assert.equal(second.remaining,1);
- const recovery=await (await f.call('/api/internal/deliver',{issueId:'note-2026-11-03'},headers)).json();assert.equal(recovery.queued,1);assert.equal(recovery.remaining,0);assert.equal(recovery.unresolved,0);
+ const first=await (await f.call('/api/internal/deliver',regularTarget,headers)).json();assert.equal(first.queued,3);assert.equal(first.remaining,4);
+ const second=await (await f.call('/api/internal/deliver',regularTarget,headers)).json();assert.equal(second.queued,3);assert.equal(second.remaining,1);
+ const recovery=await (await f.call('/api/internal/deliver',regularTarget,headers)).json();assert.equal(recovery.queued,1);assert.equal(recovery.remaining,0);assert.equal(recovery.unresolved,0);
  assert.equal(f.sent.length,8);assert.equal(new Set(f.sent.slice(1).map(m=>m.to[0])).size,7);
 });
 
@@ -252,10 +254,10 @@ test('concurrent worker and repeated runs cannot reserve a second receipt',async
  let entered,finish;const reached=new Promise(r=>entered=r),barrier=new Promise(r=>finish=r);
  const auth=await signedToken(),f=fixture({auth,provider:async(options,sent)=>{if(sent.length===2){entered();await barrier;}return Response.json({id:'mock'});}}),headers={authorization:`Bearer ${auth.token}`};
  await f.call('/api/subscribe',f.consent);await f.call('/api/confirm',{token:f.token()});
- const first=f.call('/api/internal/deliver',{issueId:'note-2026-11-03'},headers);await reached;
- const concurrent=await (await f.call('/api/internal/deliver',{issueId:'note-2026-11-03'},headers)).json();
+ const first=f.call('/api/internal/deliver',regularTarget,headers);await reached;
+ const concurrent=await (await f.call('/api/internal/deliver',regularTarget,headers)).json();
  assert.equal(concurrent.queued,0);assert.equal(concurrent.unresolved,1);finish();await first;
- await f.call('/api/internal/deliver',{issueId:'note-2026-11-03'},headers);
+ await f.call('/api/internal/deliver',regularTarget,headers);
  assert.equal(f.sent.length,2);assert.equal((await f.db.prepare("SELECT COUNT(*) AS n FROM deliveries WHERE purpose='issue'").first()).n,1);
 });
 
@@ -266,11 +268,11 @@ test('provider rejection and lost response persist and are never automatically r
   f.env.RESEND_API_KEY='fake-test-only';
   const original=f.call;
   // Force provider failure only after the confirmed signup, in the isolated DB.
-  const failedFetch=async(url,options)=>url.includes('/.well-known/jwks')?Response.json({keys:[auth.jwk]}):url.endsWith('/publication.json')?Response.json({issues:[{id:'note-2026-11-03',date:'2026-11-03',title:'검수',summary:'검수',url:`${SITE}/2026-11-03/today/`}]}):provider==='lost'?Promise.reject(new Error('lost')):Response.json({error:'rate'},{status:429});
-  const request=()=>new Request(`${SITE}/api/internal/deliver`,{method:'POST',headers:{'content-type':'application/json',authorization:headers.authorization},body:JSON.stringify({issueId:'note-2026-11-03'})});
+  const failedFetch=async(url,options)=>url.includes('/.well-known/jwks')?Response.json({keys:[auth.jwk]}):url.endsWith('/publication.json')?Response.json({issues:[{id:'note-2026-11-03',date:'2026-11-03',contentVersion:regularTarget.contentVersion,title:'검수',summary:'검수',url:`${SITE}/2026-11-03/today/`}]}):provider==='lost'?Promise.reject(new Error('lost')):Response.json({error:'rate'},{status:429});
+  const request=()=>new Request(`${SITE}/api/internal/deliver`,{method:'POST',headers:{'content-type':'application/json',authorization:headers.authorization},body:JSON.stringify(regularTarget)});
   const one=await (await handleSubscription(request(),f.env,{fetcher:failedFetch,clock:()=>auth.now*1000,pause:async()=>{}})).json();
   assert.equal(one.unresolved,1);
-  const again=await (await original('/api/internal/deliver',{issueId:'note-2026-11-03'},headers)).json();
+  const again=await (await original('/api/internal/deliver',regularTarget,headers)).json();
   assert.equal(again.queued,0);assert.equal(again.unresolved,1);assert.equal(f.sent.length,1);
   assert.equal((await f.db.prepare("SELECT state FROM deliveries WHERE purpose='issue'").first()).state,provider==='lost'?'uncertain':'rejected');
  }
@@ -282,7 +284,7 @@ test('quota receipt and a crash-pending receipt remain unresolved instead of bei
   await f.call('/api/subscribe',f.consent);await f.call('/api/confirm',{token:f.token()});
   if(state==='quota')await f.db.prepare("UPDATE limits SET count=90 WHERE bucket='mail:2026-11-03'").run();
   else {const s=await f.db.prepare('SELECT id FROM subscribers').first();await f.db.prepare("INSERT INTO deliveries VALUES(?,?,?,'pending',NULL,?)").bind(`issue:note-2026-11-03:${s.id}`,s.id,'issue',auth.now).run();}
-  const result=await (await f.call('/api/internal/deliver',{issueId:'note-2026-11-03'},headers)).json();
+  const result=await (await f.call('/api/internal/deliver',regularTarget,headers)).json();
   assert.equal(result.unresolved,state==='quota'?0:1);assert.equal(result.queued,0);assert.equal(f.sent.length,1);
   if(state==='quota'){assert.equal(result.remaining,1);assert.equal(result.stage,'capacity');}
  }
@@ -291,13 +293,13 @@ test('quota receipt and a crash-pending receipt remain unresolved instead of bei
 test('known boundary: deleting and re-enrolling an address creates a distinct subscriber identity',async()=>{
  const auth=await signedToken(),f=fixture({auth}),headers={authorization:`Bearer ${auth.token}`};
  await f.call('/api/subscribe',f.consent);await f.call('/api/confirm',{token:f.token()});
- await f.call('/api/internal/deliver',{issueId:'note-2026-11-03'},headers);
+ await f.call('/api/internal/deliver',regularTarget,headers);
  const originalId=(await f.db.prepare('SELECT id FROM subscribers').first()).id;
  const token=new URL(f.sent[1].text.match(/구독 해지: (.+)/)[1]).searchParams.get('token');await f.call('/api/unsubscribe',{token});
  await f.call('/api/subscribe',f.consent);
  const newToken=f.sent[2].text.match(/confirm\/\?token=([\w-]+)/)[1];await f.call('/api/confirm',{token:newToken});
  assert.notEqual((await f.db.prepare('SELECT id FROM subscribers').first()).id,originalId);
- const result=await (await f.call('/api/internal/deliver',{issueId:'note-2026-11-03'},headers)).json();assert.equal(result.queued,1);
+ const result=await (await f.call('/api/internal/deliver',regularTarget,headers)).json();assert.equal(result.queued,1);
 });
 
 
@@ -475,7 +477,7 @@ test('provider ambiguity, lost D1 ack and aggregation failure never permit a bli
    if(fault==='aggregate' && sql.startsWith('SELECT COUNT(*) AS count FROM deliveries'))throw new Error('secret aggregate failure');
    return q;
   };
-  const send=()=>f.call('/api/internal/deliver',{issueId:'note-2026-11-03'},headers);
+  const send=()=>f.call('/api/internal/deliver',regularTarget,headers);
   const response=await send();assert.equal(response.status,503);
   const body=await response.json();assert.equal(body.stage,fault);assert.ok(!JSON.stringify(body).includes('secret'));
   f.db.prepare=prepare;
@@ -536,4 +538,93 @@ test('D1 50-byte pattern boundary: 42, 43, 45 and 80 byte IDs keep exact receipt
   assert.equal(audit.accepted,7);assert.equal(audit.remaining,0);assert.equal(audit.unresolved,0);
   assert.equal(f.sent.length,8);
  }
+});
+
+test('regular delivery rejects missing versions, misplaced audit/preview fields and recipients before any writes',async()=>{
+ const auth=await signedToken(),headers={authorization:`Bearer ${auth.token}`};
+ const f=fixture({auth});
+ f.db.raw.exec('PRAGMA query_only=1');
+ for(const body of [
+  {issueId:regularTarget.issueId},{...regularTarget,contentVersion:42},
+  {...regularTarget,audit:true},{...regularTarget,dry_run:true},{...regularTarget,preview:true},
+  {...regularTarget,to:'unexpected@example.test'}
+ ]){
+  const response=await f.call('/api/internal/deliver',body,headers);
+  assert.ok([400,409].includes(response.status));
+ }
+ assert.equal(f.sent.length,0);
+});
+
+function seedReaders(f,now,n){
+ f.db.raw.exec(SCHEMA);
+ const insert=f.db.raw.prepare("INSERT INTO subscribers(id,email_hash,email,status,consent_version,consent_at,privacy_consent,email_consent,overseas_consent,last_request,confirmed_at,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)");
+ for(let i=0;i<n;i++)insert.run(`reader-${i}`,`hash-${i}`,`reader-${i}@example.test`,'active',CONSENT_VERSION,now,1,1,1,now,now,now);
+ return insert;
+}
+
+test('Actions client, signed Worker, SQLite and mocked provider agree at the final batch, full budget and lost responses',async()=>{
+ const auth=await signedToken(), {issueId,contentVersion}=regularTarget, date='2026-11-03';
+ for(const [mode,n] of [['normal',7],['last_slot',90],['too_many',91],['lost_batch',7],['uncertain',7]]){
+  const priorIssue={id:issueId,date,contentVersion,title:'격리 점검',summary:'외부 전송 없음',url:SITE+'/'+date+'/offline/'};
+  const f=fixture({auth,priorIssue,provider:(options,sent)=>{
+   assert.ok(options.headers['Idempotency-Key'].startsWith(`issue:${issueId}:`));
+   if(mode==='uncertain'&&sent.length===2)throw new Error('unconfirmed provider response');
+   return Response.json({id:`mock-${sent.length}`});
+  }});
+  const insert=seedReaders(f,auth.now,n);
+  insert.run('opted-out','hash-out','opted-out@example.test','active',CONSENT_VERSION,auth.now,1,0,1,auth.now,auth.now,auth.now);
+  let posts=0;
+  const options={contentVersion,expectedDate:date,date,clock:()=>auth.now*1000,tokenProvider:async()=>auth.token,
+   fetcher:async(url,init)=>{
+    assert.ok([SITE+'/api/internal/check',SITE+'/api/internal/deliver'].includes(url));
+    const response=await f.call(new URL(url).pathname,JSON.parse(init.body),init.headers);
+    if(url.endsWith('/deliver')){
+     posts++;
+     if(mode==='lost_batch')throw new Error('response lost after D1 commit');
+     if(mode==='normal'&&posts===1){
+      f.advance(2);
+      insert.run('late','hash-late','late@example.test','active',CONSENT_VERSION,auth.now+1,1,1,1,auth.now+1,auth.now+1,auth.now+1);
+     }
+    }
+    return response;
+   }};
+  assert.equal((await checkConnection(options)).readOnly,true);
+  assert.equal((await auditReceipts(issueId,options)).remaining,n);
+  assert.equal(f.sent.length,0);
+  const run=deliverBatches(issueId,options);
+  if(mode==='normal'||mode==='last_slot'){
+   assert.equal((await run).acceptedThisRun,n);
+   assert.equal(posts,Math.ceil(n/3));
+  }else{
+   await assert.rejects(run,mode==='lost_batch'?/uncertain/:/operator review/);
+   assert.equal(posts,1);
+  }
+  const postCount=posts, delivered=f.sent.length;
+  const after=await auditReceipts(issueId,options);
+  assert.equal(posts,postCount);
+  assert.equal(f.sent.length,delivered);
+  const expected={normal:[7,0,0],last_slot:[90,0,0],too_many:[0,91,0],lost_batch:[3,4,0],uncertain:[1,5,1]}[mode];
+  assert.deepEqual([after.accepted,after.remaining,after.unresolved],expected);
+  assert.equal(after.appRemaining,90-delivered);
+  assert.equal(new Set(f.sent.map(m=>m.to[0])).size,delivered);
+  assert.ok(f.sent.every(m=>m.to[0].startsWith('reader-')));
+  f.db.raw.close();
+ }
+});
+
+test('a reservation that crosses midnight during storage is held and cannot start the provider call',async()=>{
+ const at=Date.parse('2026-11-03T23:59:59+09:00')/1000;
+ const auth=await signedToken({iat:at,nbf:at-1,exp:at+300});
+ const f=fixture({auth,initialTime:new Date(at*1000).toISOString()});
+ seedReaders(f,at,1);
+ const prepare=f.db.prepare;
+ f.db.prepare=sql=>{
+  if(sql.startsWith('INSERT OR IGNORE INTO mail_messages'))f.advance(2);
+  return prepare(sql);
+ };
+ const response=await f.call('/api/internal/deliver',regularTarget,{authorization:`Bearer ${auth.token}`});
+ assert.equal(response.status,503);
+ const result=await response.json();
+ assert.equal(result.stage,'date_changed');assert.equal(result.unresolved,1);
+ assert.equal(f.sent.length,0);
 });

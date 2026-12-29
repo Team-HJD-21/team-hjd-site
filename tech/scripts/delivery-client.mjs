@@ -8,6 +8,7 @@ const dateInSeoul = milliseconds => new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit'
 }).format(new Date(milliseconds));
 
+const validVersion = version => typeof version==='string' && /^[a-f0-9]{64}$/.test(version);
 function checkIssueId(issueId) {
   if (typeof issueId !== 'string' || issueId.length > 80 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(issueId)) {
     throw new Error('Invalid issue ID.');
@@ -17,14 +18,17 @@ function checkIssueId(issueId) {
 /** Wait for the exact live manifest entry AND its dated article, with a deadline. */
 export async function waitForLiveIssue(issueId, {
   expectedDate, expectedArticleUrl, expectedTitle, expectedVersion, fetcher = fetch, clock = Date.now, pause = sleep,
-  maxWaitMs = 360000, pollMs = 10000, onProgress = () => {}, recovery = null
+  freshPublication = false, maxWaitMs = freshPublication ? 900000 : 360000, pollMs = 10000, onProgress = () => {}, recovery = null
 } = {}) {
   checkIssueId(issueId);
   const validDate=()=>recovery?priorApproval(recovery,clock())&&issueId===PRIOR_ISSUE.id&&expectedDate===PRIOR_ISSUE.date&&expectedVersion===PRIOR_ISSUE.version:dateInSeoul(clock())===expectedDate;
   if (!validDate()) throw new Error('Release date is not today in Asia/Seoul. No email sent.');
-  if (!Number.isSafeInteger(maxWaitMs) || maxWaitMs < 1 || maxWaitMs > 360000 ||
+  if (freshPublication && (recovery || !expectedArticleUrl || !expectedTitle || !validVersion(expectedVersion))) {
+    throw new Error('Extended polling requires an exact new publication.');
+  }
+  if (!Number.isSafeInteger(maxWaitMs) || maxWaitMs < 1 || maxWaitMs > (freshPublication ? 900000 : 360000) ||
       !Number.isSafeInteger(pollMs) || pollMs < 1) throw new Error('Invalid deployment wait limits.');
-  const deadline = clock() + maxWaitMs; let getRequests = 0;
+  const start = clock(), deadline = start + maxWaitMs; let getRequests = 0;
   for (let attempt = 1; getRequests < 60 && clock() < deadline; attempt++) {
     if (!validDate()) throw new Error('The Seoul date changed while waiting. No email sent.');
     let waitingOn='manifest_fetch';
@@ -72,9 +76,13 @@ export async function waitForLiveIssue(issueId, {
     } catch {
       // Retry only these public GETs. Do not print raw errors, URLs or response bodies.
     }
-    onProgress({ stage: 'waiting_for_live_issue', issueId, attempt, getRequests, waitingOn });
-    const remaining = deadline - clock();
-    if (remaining > 0) await pause(Math.min(pollMs, remaining));
+    // Keep the same 60 GET ceiling even when both files lag. Poll quickly
+    // near noon, then let the original authorized job wait for a slow deploy.
+    const now = clock(), elapsed = now - start;
+    const interval = freshPublication && elapsed >= 120000 ? Math.max(pollMs,45000) : pollMs;
+    const nextMs = getRequests >= 60 ? 0 : Math.max(0,Math.min(interval,deadline-now));
+    onProgress({ stage: 'waiting_for_live_issue', issueId, attempt, getRequests, waitingOn, nextMs });
+    if(nextMs>0)await pause(nextMs);
   }
   throw new Error('The exact article did not become live before the deadline. No email sent.');
 }
@@ -108,12 +116,13 @@ export async function deliverBatches(id, {
   if (typeof tokenProvider !== 'function' || !Number.isSafeInteger(maxBatches) || maxBatches < 1 || maxBatches > 30) {
     throw new Error('Invalid delivery configuration.');
   }
+  if(!notice&&!validVersion(contentVersion))throw new Error('A verified content version is required before delivery.');
   if(recovery&&(notice||id!==PRIOR_ISSUE.id||expectedDate!==PRIOR_ISSUE.date||contentVersion!==PRIOR_ISSUE.version||(!dryRun&&recovery.dryRun)))throw new Error('Invalid prior recovery target.');
   if (dryRun && !notice && !recovery) throw new Error('Use the release dry run for regular issues.');
   const idField = notice ? 'noticeId' : 'issueId';
   const path = notice ? '/api/internal/deliver-notice' : '/api/internal/deliver';
-  const payload = notice ? {noticeId:id,dryRun} : {issueId:id,...(contentVersion?{contentVersion}:{}),...(recovery?{priorRecovery:true,dryRun}:{})};
-  let acceptedThisRun = 0;
+  const payload = notice ? {noticeId:id,dryRun} : {issueId:id,contentVersion,...(recovery?{priorRecovery:true,dryRun}:{})};
+  let acceptedThisRun = 0, previousRemaining = Infinity;
   for (let batch = 0; batch < maxBatches; batch++) {
     if (recovery ? !priorApproval(recovery,clock()) : expectedDate !== dateInSeoul(clock())) throw new Error('The Seoul date changed. No further batches sent.');
     const token = await tokenProvider();
@@ -153,6 +162,13 @@ export async function deliverBatches(id, {
       if (result.existingReceipts !== undefined && (!Number.isSafeInteger(result.existingReceipts) || result.existingReceipts < 0)) throw new Error('Invalid existing notice receipt count.');
       return {...counts,dryRun:true,appRemaining:result.appRemaining,...(result.existingReceipts === undefined ? {} : {existingReceipts:result.existingReceipts})};
     }
+    // A duplicate or unchanged audience may indicate a racing worker or
+    // stale response. Never issue another send request to discover which.
+    if (counts.duplicate || (counts.remaining > 0 && counts.queued + counts.cancelled === 0) ||
+        counts.remaining >= previousRemaining || counts.remaining + counts.queued > previousRemaining) {
+      throw new Error('Delivery progress is inconsistent. Stop and reconcile receipts.');
+    }
+    previousRemaining=counts.remaining;
     if (!counts.remaining) return { [idField]: id, acceptedThisRun, remaining: 0, unresolved: 0 };
   }
   throw new Error('Unattempted recipients remain after the bounded batch limit; do not reset receipts.');
@@ -162,24 +178,56 @@ export async function deliverBatches(id, {
 // ignore unknown fields. Never fall through to delivery when a check fails.
 class TransientAuditFailure extends Error {}
 
-export async function auditReceipts(issueId,{pause=sleep,onRetry=()=>{},...options}) {
+async function retryRead(read,{pause=sleep,onRetry=()=>{}}={}) {
   // The Worker can switch after the static site. Retry failed reads only.
   // Never retry the delivery or second-guess a valid snapshot.
   const delays=[5000,15000];
   for(let attempt=0;;attempt++){
-    try {return await readReceiptSnapshot(issueId,options);}
+    try {return await read();}
     catch(error){
       if(!(error instanceof TransientAuditFailure)||attempt>=delays.length)throw error;
-      onRetry({stage:'receipt_lookup_retry',attempt:attempt+1,delayMs:delays[attempt]});
+      onRetry({attempt:attempt+1,delayMs:delays[attempt]});
       await pause(delays[attempt]);
     }
   }
 }
 
 const transientStatus = status => [500,502,503,504].includes(status);
+export function auditReceipts(issueId,{pause,onRetry=()=>{},...options}) {
+  return retryRead(()=>readReceiptSnapshot(issueId,options),{
+    pause,onRetry:info=>onRetry({stage:'receipt_lookup_retry',...info})
+  });
+}
+
+export function checkConnection({tokenProvider,fetcher=fetch,priorPreview=false,pause,onRetry=()=>{}}) {
+  return retryRead(async()=>{
+    const token=await tokenProvider();
+    if(typeof token!=='string'||!token)throw new Error('Missing OIDC token.');
+    let response;
+    try {
+      response=await fetcher(`${SITE}/api/internal/check`,{
+        method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},
+        body:JSON.stringify(priorPreview?{priorRecovery:true,dryRun:true}:{}),
+        redirect:'error',signal:AbortSignal.timeout(30000)
+      });
+    } catch {throw new TransientAuditFailure('Connection check unavailable. No delivery attempted.');}
+    if(!response.ok){
+      const Failure=transientStatus(response.status)?TransientAuditFailure:Error;
+      throw new Failure(`Connection check failed (HTTP ${response.status}). No delivery attempted.`);
+    }
+    let result;
+    try {result=await response.json();}
+    catch {throw new Error('Invalid connection check response. No delivery attempted.');}
+    if(!['authenticated','databaseReady','mailConfigured','readOnly'].every(k=>result?.[k]===true)){
+      throw new Error('Read-only connection check failed. No delivery attempted.');
+    }
+    return {stage:'connection_verified',readOnly:true};
+  },{pause,onRetry:info=>onRetry({stage:'connection_lookup_retry',...info})});
+}
+
 async function readReceiptSnapshot(issueId,{date,contentVersion,tokenProvider,fetcher=fetch}) {
   checkIssueId(issueId);
-  if (!/^\d{4}-\d\d-\d\d$/.test(date) || !/^[0-9a-f]{64}$/.test(contentVersion)) throw new Error('Invalid audit target.');
+  if (!/^\d{4}-\d\d-\d\d$/.test(date) || !validVersion(contentVersion)) throw new Error('Invalid audit target.');
   const token=await tokenProvider();
   if(typeof token!=='string'||!token)throw new Error('Missing OIDC token.');
   let response, result;

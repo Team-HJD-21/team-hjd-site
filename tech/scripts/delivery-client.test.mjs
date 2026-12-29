@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {waitForLiveIssue,deliverBatches,SITE,auditReceipts} from './delivery-client.mjs';
+import {waitForLiveIssue,deliverBatches,SITE,auditReceipts,checkConnection} from './delivery-client.mjs';
 const scheduled={id:'note-2026-11-03-example',date:'2026-11-03'};
 const late=new Date('2026-11-03T12:35:00Z');
 test('manifest title and original dated URL must match the validated manuscript',async()=>{
@@ -90,14 +90,14 @@ test('invalid ID or polling bounds cannot initiate requests', async () => {
 });
 
 const counts = changed => ({ issueId: scheduled.id, queued: 1, duplicate: 0, quota: 0, rejected: 0, uncertain: 0, cancelled: 0, remaining: 0, unresolved: 0, ...changed });
-const deliveryOptions = { expectedDate: scheduled.date, clock: () => +late, tokenProvider: async () => 'test-oidc' };
+const deliveryOptions = { contentVersion:'a'.repeat(64), expectedDate: scheduled.date, clock: () => +late, tokenProvider: async () => 'test-oidc' };
 test('delivery client accepts only allowlisted counts and never supplies recipients or mail content', async () => {
   const logged = [];
   const result = await deliverBatches(scheduled.id, {
     ...deliveryOptions, onResult: value => logged.push(value),
     fetcher: async (url, options) => {
       assert.equal(url, SITE + '/api/internal/deliver');
-      assert.deepEqual(JSON.parse(options.body), { issueId: scheduled.id });
+      assert.deepEqual(JSON.parse(options.body), { issueId: scheduled.id,contentVersion:deliveryOptions.contentVersion });
       return Response.json({ ...counts(), privateData: 'must not be logged' });
     }
   });
@@ -193,7 +193,7 @@ test('only the remaining unattempted batch is requested, with bounded capacity',
   calls = 0;
   await assert.rejects(deliverBatches(scheduled.id, {
     ...deliveryOptions, maxBatches: 2,
-    fetcher: async () => { calls++; return Response.json(counts({ remaining: 1 })); }
+    fetcher: async () => { calls++; return Response.json(counts({ remaining: 3-calls })); }
   }), /bounded batch limit/);
   assert.equal(calls, 2);
 });
@@ -251,5 +251,74 @@ test('a stale Worker can fail before rollout; only the signed receipt read retri
   let attempts=0;
   await assert.rejects(auditReceipts(scheduled.id,{...options,fetcher:async()=>{attempts++;return Response.json({error:'secret'},{status});}}),/receipt_audit_unavailable/);
   assert.equal(attempts,status===503?3:1);
+ }
+});
+
+test('a verified fresh publish tolerates a slow Pages rollout without exceeding 60 GETs',async()=>{
+ const version='d'.repeat(64);
+ for(const lag of [8*60000,14*60000,18*60000]){
+  const timer=pollClock();
+  let requests=0;
+  const wait=waitForLiveIssue(scheduled.id,{...timer,freshPublication:true,expectedDate:scheduled.date,
+   expectedVersion:version,expectedTitle:liveIssue.title,expectedArticleUrl:liveIssue.url,
+   fetcher:async(url,init)=>{
+    requests++;
+    assert.equal(init.method,undefined);
+    if(url===liveIssue.url){
+     if(timer.clock()-Number(late)<lag)return html();
+     return new Response(`<meta name="note-content-version" content="${version}">`,{headers:{'content-type':'text/html'}});
+    }
+    assert.ok(url.startsWith(SITE+'/publication.json?release='));
+    return Response.json({issues:[{...liveIssue,contentVersion:version}]});
+   }});
+  if(lag<=14*60000)assert.equal((await wait).id,scheduled.id);
+  else await assert.rejects(wait,/deadline/);
+  assert.ok(requests<=60);
+  assert.ok(timer.clock()-Number(late)<=900000);
+ }
+});
+test('extended rollout wait cannot cross midnight or be used for partially specified targets',async()=>{
+ const timer=pollClock();
+ await assert.rejects(waitForLiveIssue(scheduled.id,{...timer,expectedDate:scheduled.date,freshPublication:true}),/exact new/);
+ const midnight=Date.parse('2026-11-04T00:00:00+09:00');
+ let now=midnight-1000,requests=0;
+ await assert.rejects(waitForLiveIssue(scheduled.id,{
+  expectedDate:scheduled.date,freshPublication:true,expectedVersion:'a'.repeat(64),expectedTitle:liveIssue.title,
+  expectedArticleUrl:liveIssue.url,clock:()=>now,pause:async ms=>{now+=ms;},
+  fetcher:async()=>{requests++;return Response.json({issues:[]});}
+ }),/date changed/);
+ assert.equal(requests,1);
+});
+test('invalid version, a duplicate reservation or stalled counts cannot drive more POSTs',async()=>{
+ let calls=0;
+ await assert.rejects(deliverBatches(scheduled.id,{...deliveryOptions,contentVersion:undefined,
+  fetcher:async()=>{calls++;}}),/verified content version/);
+ assert.equal(calls,0);
+ for(const [result,limit] of [[{queued:0,remaining:2},1],[{duplicate:1,remaining:1},1],[{queued:1,remaining:2},2]]){
+  calls=0;
+  await assert.rejects(deliverBatches(scheduled.id,{...deliveryOptions,fetcher:async()=>{
+   calls++;return Response.json(counts(result));
+  }}),/progress is inconsistent/);
+  assert.equal(calls,limit);
+ }
+});
+test('signed connection check retries a transient response with fresh credentials, never a rejection or wrong mode',async()=>{
+ const ok={authenticated:true,databaseReady:true,mailConfigured:true,readOnly:true};
+ for(const status of [401,403,409,503,200]){
+  let calls=0,tokens=0;
+  const pending=checkConnection({
+   tokenProvider:async()=>`fake-${++tokens}`,priorPreview:true,pause:async()=>{},
+   fetcher:async(url,init)=>{
+    calls++;assert.equal(url,SITE+'/api/internal/check');
+    assert.equal(init.headers.Authorization,`Bearer fake-${calls}`);
+    assert.equal(init.redirect,'error');
+    assert.deepEqual(JSON.parse(init.body),{priorRecovery:true,dryRun:true});
+    if(calls===1)return Response.json({...ok,readOnly:false},{status});
+    return Response.json({...ok,secret:'do not log'});
+   }
+  });
+  if(status===503)assert.deepEqual(await pending,{stage:'connection_verified',readOnly:true});
+  else await assert.rejects(pending,/No delivery attempted/);
+  assert.equal(calls,status===503?2:1);
  }
 });
