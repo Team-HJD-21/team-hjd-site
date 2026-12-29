@@ -182,7 +182,7 @@ async function deliverToSubscribers(env, fetcher, pause, {purpose, id, subject, 
  const regular = purpose==='issue' && !recovery;
  if(regular){
   markStage('receipt_snapshot');
-  const snapshot=await receiptSnapshot(db,id,now);
+  const snapshot=await receiptSnapshot(db,id,now,null,markStage);
   cutoff=snapshot.cutoff;
   const {remaining,unresolved,appRemaining}=snapshot.counts;
   if(unresolved||appRemaining<remaining)return json({[key]:id,...counts,remaining,unresolved,stage:unresolved?'receipt_snapshot':'capacity'},503);
@@ -252,7 +252,7 @@ export async function handleSubscription(request, env, {fetcher=fetch, clock=()=
     const matches=(await live.json()).issues.filter(i=>i.id===data.issueId||i.date===data.date);
     if(matches.length!==1||matches[0].date!==data.date||matches[0].id!==data.issueId||matches[0].contentVersion!==data.contentVersion)return json({error:'publication_version_mismatch'},409);
     stage='receipt_snapshot';
-    const {counts}=await receiptSnapshot(db,data.issueId,now,data.issueId===PRIOR_ISSUE.id?PRIOR_ISSUE.cutoff:null);
+    const {counts}=await receiptSnapshot(db,data.issueId,now,data.issueId===PRIOR_ISSUE.id?PRIOR_ISSUE.cutoff:null,code=>{stage=code;});
     return json({readOnly:true,issueId:data.issueId,...counts});
    }
    if(!data||Object.keys(data).length)return json({error:'invalid_body'},400);

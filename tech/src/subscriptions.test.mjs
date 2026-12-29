@@ -485,3 +485,28 @@ test('provider ambiguity, lost D1 ack and aggregation failure never permit a bli
   assert.equal(f.sent.length,2);
  }
 });
+
+test('production-style read-only receipt totals reject D1 faults and concurrent inserts with precise safe stages',async()=>{
+ const auth=await signedToken(),headers={authorization:`Bearer ${auth.token}`};
+ const issueId='note-2026-11-03',date='2026-11-03',contentVersion='a'.repeat(64);
+ const f=fixture({auth,priorIssue:{id:issueId,date,contentVersion}});
+ f.db.raw.exec(SCHEMA);
+ const prepare=f.db.prepare;
+ for(const stage of ['receipt_read','remaining_read','usage_read','snapshot_changed']){
+  let reads=0;
+  f.db.prepare=sql=>{
+   assert.ok(sql.startsWith('SELECT '));
+   if(sql.includes('GROUP BY state')){
+    if(stage==='receipt_read')throw new Error('internal secret');
+    if(stage==='snapshot_changed'&&++reads===2)f.db.raw.exec(`INSERT INTO deliveries VALUES('issue:${issueId}:test','id','issue','pending',NULL,1)`);
+   }
+   if(stage==='remaining_read'&&sql.includes('FROM subscribers'))throw new Error('internal secret');
+   if(stage==='usage_read'&&sql.includes('FROM limits'))throw new Error('internal secret');
+   return prepare(sql);
+  };
+  const response=await f.call('/api/internal/check',{audit:true,issueId,date,contentVersion},headers);
+  const data=await response.json();assert.equal(response.status,503);assert.equal(data.stage,stage);
+  assert.equal(JSON.stringify(data).includes('secret'),false);
+ }
+ assert.equal(f.sent.length,0);
+});

@@ -32,7 +32,7 @@ gh workflow run publish-newsletter.yml --repo Team-HJD-21/team-hjd-site --ref ma
 |기록 없음|조회 시점의 가입자 수만으로 과거 대상이나 무발송을 단정하지 않습니다. 이전 POST 여부, 발행일, 동의와 운영자 승인을 확인합니다.|
 |실행 없음·예약 중지·cancelled·필수 단계 skipped|성공으로 보고하지 않습니다. 최신 SHA와 실행 중 여부, 승인 만료, 실패 단계와 알림 설정을 점검합니다.|
 
-`manifest_fetch`·`manifest_decode`는 운영 글 확인, `receipt_snapshot`·`aggregate`는 DB 조회, `reserve`·`quota`·`consent`·`message_store`는 발송 준비, `provider_fetch`·`provider_ambiguous`·`provider_decode`는 제공자 응답 불명, `provider_rejected`는 거절, `receipt_store`는 수락 뒤 기록 저장 단계입니다. HTTP 503만으로 원인을 정하지 않습니다. 발송 응답이 유실되면 워크플로가 읽기 전용 확인을 시도하고 원래 실패는 유지합니다. 구버전에서 실패한 run을 재실행하면 구버전 코드가 사용될 수 있습니다.
+`manifest_fetch`·`manifest_decode`는 운영 글 확인, `receipt_read`·`receipt_validate`는 기록 조회 및 검증, `remaining_read`·`usage_read`는 대상과 한도 조회, `snapshot_changed`는 조회 중 원장 변경, `receipt_snapshot`·`aggregate`는 DB 집계, `reserve`·`quota`·`consent`·`message_store`는 발송 준비, `provider_fetch`·`provider_ambiguous`·`provider_decode`는 제공자 응답 불명, `provider_rejected`는 거절, `receipt_store`는 수락 뒤 기록 저장 단계입니다. HTTP 503만으로 원인을 정하지 않습니다. 발송 응답이 유실되면 워크플로가 읽기 전용 확인을 시도하고 원래 실패는 유지합니다. 구버전에서 실패한 run을 재실행하면 구버전 코드가 사용될 수 있습니다.
 
 ## 방법 A: GitHub Run workflow
 
