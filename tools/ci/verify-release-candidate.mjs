@@ -2,7 +2,8 @@
 // alone: only the approved status and timestamp may differ from the checkout.
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
-import {readFileSync} from 'node:fs';
+import {automaticRun,publicationMarker} from '../../tech/scripts/same-day-delivery.mjs';
+import {readFileSync,appendFileSync} from 'node:fs';
 import {loadContent,todayInSeoul} from '../../tech/scripts/content.mjs';
 import {publicationVersion} from '../../tech/scripts/publication-version.mjs';
 
@@ -33,4 +34,7 @@ const head=git('rev-parse','HEAD');
 assert.equal(git('ls-remote','origin','refs/heads/main').split(/\s/)[0],head,'Main changed during the release');
 assert.equal(todayInSeoul(),issue.date);
 if(EXPIRES_AT)assert.ok(Date.parse(EXPIRES_AT)>Date.now()+90000,'Approval expiring');
+if (!EXPIRES_AT && automaticRun(process.env) && process.env.GITHUB_OUTPUT) {
+  appendFileSync(process.env.GITHUB_OUTPUT,`marker=${publicationMarker(issue,version)}\n`);
+}
 console.log(JSON.stringify({stage:'published_candidate_verified',head,issueId:issue.id,version}));

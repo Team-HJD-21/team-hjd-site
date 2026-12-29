@@ -93,7 +93,7 @@ jobs:
       - name: Check release and content contracts without live email
         id: contracts
         if: ${{ !cancelled() && steps.node.outcome == 'success' }}
-        run: node --test tech/scripts/content.test.mjs tech/scripts/release.test.mjs tech/scripts/delivery-client.test.mjs tech/scripts/warm-release.test.mjs tech/src/subscriptions.test.mjs tech/deploy/ensure-pages-project.test.mjs tech/integrations/cloudflare-email.test.mjs
+        run: node --test tech/scripts/content.test.mjs tech/scripts/release.test.mjs tech/scripts/same-day-delivery.test.mjs tech/scripts/delivery-client.test.mjs tech/scripts/warm-release.test.mjs tech/src/subscriptions.test.mjs tech/deploy/ensure-pages-project.test.mjs tech/integrations/cloudflare-email.test.mjs
       - name: Install Pandoc before the timed release
         id: pandoc
         if: ${{ !cancelled() && steps.contracts.outcome == 'success' }}
@@ -129,7 +129,8 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -- tech/content/issues.json
-          git commit -m "Publish validated newsletter issue"
+          marker=$(sed -n 's/^marker=//p' "$GITHUB_OUTPUT")
+          git commit -m "Publish validated newsletter issue" -m "$marker"
           git push origin HEAD:main
       - name: Verify the deployed article independently of email
         id: web
@@ -148,6 +149,7 @@ jobs:
         if: steps.gate.outputs.send_authorized == 'true' && steps.build.outcome == 'success' && steps.web.outcome == 'success' && steps.connection.outcome == 'success'
         env:
           SEND_AUTHORIZED: ${{ steps.gate.outputs.send_authorized }}
+          CONTINUATION: ${{ steps.gate.outputs.continuation }}
           EXPIRES_AT: ${{ steps.gate.outputs.expires_at }}
           ISSUE_IDS: ${{ steps.gate.outputs.issue_ids }}
           ISSUE_DATE: ${{ steps.gate.outputs.issue_date }}
@@ -157,6 +159,8 @@ jobs:
         if: >-
           !cancelled() && steps.gate.outputs.issue_ids != '' && steps.gate.outputs.prior_recovery != 'true' &&
           (steps.deliver.outcome == 'failure' ||
+          (steps.gate.outputs.send_authorized == 'true' && steps.deliver.outcome == 'skipped' &&
+          (steps.publish.outcome == 'success' || steps.gate.outputs.already_published == 'true')) ||
           (steps.gate.outputs.send_authorized == 'false' && steps.gate.outputs.dry_run == 'false') ||
           (steps.gate.outputs.dry_run == 'true' && steps.gate.outputs.already_published == 'true'))
         env:
