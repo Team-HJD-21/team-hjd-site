@@ -24,7 +24,8 @@ test('drafts, samples, previous days and future issues never become today’s is
   assert.equal(planRelease(items, new Date('2026-11-03T03:05:00Z')).state, 'not_ready');
 });
 test('published issue suppresses repeat publication and ambiguous schedules fail', () => {
-  assert.equal(planRelease([{ ...scheduled, status: 'published' }, scheduled], new Date('2026-11-03T03:03:00Z')).state, 'already_published');
+  assert.equal(planRelease([{ ...scheduled, status: 'published' }], new Date('2026-11-03T03:03:00Z')).state, 'already_published');
+  assert.throws(() => planRelease([scheduled,{...scheduled,status:'published'}], evening),/same date/);
   assert.throws(() => planRelease([scheduled, { ...scheduled, id: 'other' }], new Date('2026-11-03T03:00:00Z')), /Multiple/);
 });
 test('automatic retries keep the original issue eligible from noon through the final Seoul second', () => {
@@ -212,11 +213,18 @@ test('actual recovery writes only status/publishedAt; repeat recovery preserves 
   const f = await recoveryFixture(t);
   const first = await release({ project: f.project, now: evening, recovery: approval(), write: true });
   assert.equal(first.changed, true);
+  assert.equal(first.sendAuthorized,true);
+  const automatic=await release({project:f.project,now:evening,write:true});
+  assert.equal(automatic.state,'already_published');
+  assert.equal(automatic.sendAuthorized,false);
+  const preview=await release({project:f.project,now:evening,recovery:approval(),write:false});
+  assert.equal(preview.sendAuthorized,false);
   const [published] = JSON.parse(await readFile(f.path, 'utf8'));
   assert.deepEqual(published, { ...f.item, status: 'published', publishedAt: evening.toISOString() });
   const before = await readFile(f.path);
   const second = await release({ project: f.project, now: new Date(+evening + 60000), recovery: approval(), write: true });
   assert.equal(second.changed, false);
+  assert.equal(second.sendAuthorized,true);
   assert.deepEqual(await readFile(f.path), before);
   assert.ok((await readdir(join(f.project, 'content'))).every(name => !name.endsWith('.tmp')));
 });

@@ -40,7 +40,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const { contextFromEvent, planRelease } = await import('./release.mjs');
   const context = await contextFromEvent(project);
   let request = context.recovery;
-  if (context.validatedRun) {
+  if (context.validatedRun || process.env.GITHUB_EVENT_NAME === 'schedule') {
     const { loadContent } = await import('./content.mjs');
     const { allIssues } = await loadContent(project);
     planRelease(allIssues);

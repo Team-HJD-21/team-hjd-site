@@ -75,26 +75,18 @@ jobs:
       - name: Install the same Pandoc package as the release runner
         id: pandoc
         if: ${{ !cancelled() && steps.content.outcome == 'success' && steps.tests.outcome == 'success' }}
-        run: |
-          sudo apt-get update && sudo apt-get install --yes --no-install-recommends pandoc
-          pandoc --version
+        run: node tech/scripts/cloudflare-build.mjs --prepare-pandoc
       - name: Verify isolated publication previews and build public content
         id: build
         if: ${{ !cancelled() && steps.pandoc.outcome == 'success' }}
         working-directory: tech
         run: npm run build:cloudflare -- --build-only --check-scheduled
-      - name: Verify today's isolated published state with the full production suite
+      - name: Verify each scheduled day's isolated published state with the full production suite
         id: published_state
         if: ${{ !cancelled() && steps.pandoc.outcome == 'success' }}
         env:
           PREFLIGHT_PR_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: node tools/ci/published-state-preflight.mjs
-      - name: Verify the prior incident production article without credentials or email
-        id: incident_publication
-        if: github.event_name == 'pull_request' && github.head_ref == 'ops/dec27-bounded-prior-recovery' && steps.build.outcome == 'success'
-        env:
-          ISSUE_IDS: note-2026-12-26-shared-flow-field
-        run: node tech/scripts/inspect-live.mjs
       - name: Save validated static website artifact
         id: site_artifact
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
@@ -109,7 +101,7 @@ jobs:
         if: always()
         env:
           RESULT_KIND: validation
-          REQUIRED_STEPS: checkout,node,content,tests,pandoc,build,published_state,site_artifact${{ github.event_name == 'pull_request' && github.head_ref == 'ops/dec27-bounded-prior-recovery' && ',incident_publication' || '' }}
+          REQUIRED_STEPS: checkout,node,content,tests,pandoc,build,published_state,site_artifact
           STEP_RESULTS: ${{ toJSON(steps) }}
           RESULT_PHASE: artifact
         run: |
@@ -135,7 +127,7 @@ jobs:
         if: always()
         env:
           RESULT_KIND: validation
-          REQUIRED_STEPS: checkout,node,content,tests,pandoc,build,published_state,site_artifact${{ github.event_name == 'pull_request' && github.head_ref == 'ops/dec27-bounded-prior-recovery' && ',incident_publication' || '' }},result,upload_result
+          REQUIRED_STEPS: checkout,node,content,tests,pandoc,build,published_state,site_artifact,result,upload_result
           STEP_RESULTS: ${{ toJSON(steps) }}
           RESULT_PHASE: final
         run: |

@@ -3,7 +3,7 @@ import { appendFile, readFile } from 'node:fs/promises';
 import { loadContent } from './content.mjs';
 import { publicationVersion } from './publication-version.mjs';
 import { fileURLToPath } from 'node:url';
-import { waitForLiveIssue, deliverBatches } from './delivery-client.mjs';
+import { waitForLiveIssue, deliverBatches, auditReceipts } from './delivery-client.mjs';
 import { contextFromEvent } from './release.mjs';
 import { PRIOR_ISSUE } from '../src/prior-issue-recovery.mjs';
 import { approvedNotice, DECEMBER_26_NOTICE } from '../src/delay-notice.mjs';
@@ -16,6 +16,7 @@ async function oidcToken(){
  const {value}=await auth.json();if(!value)throw new Error('Missing OIDC token.');
  console.log(`::add-mask::${value}`);return value;
 }
+if(process.argv.length>3 || process.argv[2]&&!['--check','--audit','--notice','--verify-web','--prior-dry-run'].includes(process.argv[2]))throw new Error('Unknown delivery mode.');
 if (process.argv.includes('--notice')) {
  const {NOTICE_ID, NOTICE_DRY_RUN} = process.env;
  const notice = approvedNotice(NOTICE_ID);
@@ -55,15 +56,43 @@ if(process.argv.includes('--check')){
    if(!readOnly)throw new Error('Expected bounded prior preview approval.');
   }
  }
+ for(let attempt=1;attempt<=3;attempt++){
+ try{
  const response=await fetch(`${site}/api/internal/check`,{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify(readOnly?{priorRecovery:true,dryRun:true}:{}),signal:AbortSignal.timeout(30000)});
  const checked=await response.json();
- console.log(JSON.stringify(checked));
- if(!response.ok||(readOnly&&checked.readOnly!==true))throw new Error(`Authenticated connection check failed (${response.status}).`);
+
+ if(!response.ok||checked?.authenticated!==true||checked.databaseReady!==true||checked.mailConfigured!==true||checked.readOnly!==true)throw new Error(`Authenticated connection check failed (${response.status}).`);
+ break;
+ }catch{
+  console.log(JSON.stringify({stage:'connection_check_failed',attempt}));
+  if(attempt===3)throw new Error('Read-only authenticated check failed. No delivery attempted.');
+  await new Promise(resolve=>setTimeout(resolve,attempt*3000));
+ }
+ }
  process.exit(0);
 }
 if(ids.length!==1) throw new Error('Exactly one released issue ID is required.');
 const project=fileURLToPath(new URL('../',import.meta.url));
 const {allIssues,documents}=await loadContent(project);
+const auditOnly=process.argv.includes('--audit');
+async function reconcile(source,contentVersion,stage) {
+ const counts=await auditReceipts(source.id,{date:source.date,contentVersion,tokenProvider:oidcToken});
+ // These are the only totals needed in public Actions logs. Keep capacity,
+ // subscriber details and provider identifiers out of the log and summary.
+ const {issueId,accepted,remaining,unresolved,existingReceipts}=counts;
+ const record={stage,issueId,accepted,remaining,unresolved,existingReceipts};
+ console.log(JSON.stringify(record));
+ if(process.env.GITHUB_STEP_SUMMARY)await appendFile(process.env.GITHUB_STEP_SUMMARY,`## 수락 기록 확인\n\n${JSON.stringify(record)}\n\n메일 서비스의 수락 건수입니다. 반송 여부와 받은편지함 도착은 별도 확인합니다.\n`);
+ if(counts.unresolved)throw new Error('Unresolved receipts. Stop and reconcile with provider records.');
+ return counts;
+}
+if(auditOnly){
+ const source=allIssues.find(i=>i.id===ids[0]&&i.status==='published'&&(!expectedDate||expectedDate===i.date));
+ if(!source)throw new Error('Audit requires an exact published issue.');
+ const counts=await reconcile(source,await publicationVersion(project,source,documents.get(source.id)),'receipt_audit');
+ if(counts.remaining || !counts.existingReceipts)throw new Error('No receipt evidence or unattempted recipients. Operator review required.');
+ process.exit(0);
+}
 const recovery=expectedDate===PRIOR_ISSUE.date&&process.env.GITHUB_EVENT_NAME==='push'?(await contextFromEvent(project)).recovery:null;
 if(recovery&&!recovery.priorIssueDate)throw new Error('Explicit prior recovery required.');
 const priorDryRun=process.argv.includes('--prior-dry-run');
@@ -87,12 +116,25 @@ for(const issueId of ids){
   console.log(JSON.stringify({stage:'prior_recovery_pre_send_check',...preview}));
   if(preview.remaining===0||!Number.isSafeInteger(preview.existingReceipts))throw new Error('Empty or unverified prior audience; operator review required.');
  }
+ let before;
+ if(!priorDryRun){
+  if(process.env.SEND_AUTHORIZED!=='true')throw new Error('Delivery gate did not authorize this operation.');
+  before=await reconcile(source,contentVersion,'receipt_preflight');
+  if(before.appRemaining<before.remaining)throw new Error('Insufficient app capacity. No send.');
+  if(!before.remaining){
+   if(!before.existingReceipts)throw new Error('No eligible recipients or receipts. Verify audience.');
+   console.log(JSON.stringify({stage:'already_processed',alreadyAccepted:before.accepted,acceptedThisRun:0}));
+   continue;
+  }
+ }
  const result=await deliverBatches(issueId,{
-  expectedDate,contentVersion,tokenProvider:oidcToken,recovery,dryRun:priorDryRun,
+  expectedDate,contentVersion,tokenProvider:oidcToken,recovery,dryRun:priorDryRun,expiresAt:process.env.EXPIRES_AT||undefined,
   onResult:counts=>console.log(JSON.stringify(counts))
  });
- console.log(JSON.stringify({stage:priorDryRun?'prior_recovery_dry_run':'delivery_processing_complete',...result}));
- if(priorDryRun)continue;
+ if(priorDryRun){console.log(JSON.stringify({stage:'prior_recovery_dry_run',...result}));continue;}
+ const after=await reconcile(source,contentVersion,'receipt_postflight');
+ if(after.remaining||after.accepted!==before.accepted+result.acceptedThisRun)throw new Error('Receipt totals changed unexpectedly. Operator review required.');
+ console.log(JSON.stringify({stage:'delivery_processing_complete',...result,alreadyAccepted:before.accepted,accepted:after.accepted}));
  if(process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY,
   `## 메일 발송 처리\n\n호: ${issueId}\n\n이번 실행 API 수락: ${result.acceptedThisRun}건 / 미시도: 0건 / 미해결: 0건\n\nAPI 수락은 받은편지함 도착과 다릅니다. 0건이면 기존 실행 기록 또는 수신 대상 유무를 함께 확인하세요.\n`);
 }

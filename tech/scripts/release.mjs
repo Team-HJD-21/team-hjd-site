@@ -76,8 +76,9 @@ export function planRelease(issues, now = new Date(), { recovery = null } = {}) 
     if (published.length && published[0].id !== approval.issueId) fail('A different issue is already published today; recovery cannot create a second issue.');
     if (issues.filter(issue => issue.date === today && issue.status === 'scheduled').length > 1) fail('Multiple scheduled issues; resolve the ambiguity before recovery.');
   }
+  if (published.length && issues.some(i=>i.date===today && i.status==='scheduled')) fail('Both scheduled and published issues for the same date.');
   if (minutes < 11 * 60 + 57) return { state: 'before_release_time', today, ids: [] };
-  // Repeating delivery uses exactly the original issue ID and existing server-side receipts.
+  // Expose the ID for reconciliation only. A repeat needs explicit, valid recovery.
   if (published.length) return { state: 'already_published', today, ids: published.map(issue => issue.id) };
   // Retry a valid issue for the entire Seoul date. Never substitute another day.
   const ready = issues.filter(issue => issue.status === 'scheduled' && issue.date === today && Date.parse(issue.publishAt) <= now.getTime());
@@ -96,7 +97,7 @@ export async function release({ project, write = false, now = new Date(), recove
     if(await publicationVersion(project,issue,documents.get(issue.id))!==PRIOR_ISSUE.version)fail('Original prior-issue content version differs.');
   }
   if (write && recovery?.dryRun) fail('Dry-run recovery cannot write a publication.');
-  if (write && plan.state === 'not_ready') fail(`No scheduled issue is ready for ${plan.today}.`);
+  if (plan.state === 'not_ready') fail(`No scheduled issue is ready for ${plan.today}.`);
   const changed = write && plan.state === 'ready';
   if (changed) {
     for (const issue of allIssues) if (plan.ids.includes(issue.id)) { issue.status = 'published'; issue.publishedAt = now.toISOString(); }
@@ -106,7 +107,8 @@ export async function release({ project, write = false, now = new Date(), recove
       await rename(temporary, destination);
     } finally { await rm(temporary, { force: true }); }
   }
-  return { ...plan, changed, dryRun: !write, recovery: recovery ? { requestId: recovery.requestId, issueId: recovery.issueId, allowLate: recovery.allowLate, reason: recovery.reason } : null };
+  const sendAuthorized = changed || Boolean(write && recovery && plan.state==='already_published');
+  return { ...plan, changed, sendAuthorized, expiresAt:recovery?.expiresAt, dryRun: !write, recovery: recovery ? { requestId: recovery.requestId, issueId: recovery.issueId, allowLate: recovery.allowLate, reason: recovery.reason } : null };
 }
 
 export async function contextFromEvent(project, env = process.env, now = new Date()) {
@@ -147,7 +149,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const options = args[0] === '--from-event' ? await contextFromEvent(project) : { write: args.includes('--write') };
     const result = await release({ project, ...options });
     console.log(JSON.stringify(result));
-    if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, `changed=${result.changed}\nissue_ids=${result.ids.join(',')}\nissue_date=${result.issueDate || result.today}\nprior_recovery=${result.priorRecovery===true}\ndry_run=${result.dryRun}\n`);
+    if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, `changed=${result.changed}\nalready_published=${result.state==='already_published'}\nsend_authorized=${result.sendAuthorized}\nexpires_at=${result.expiresAt||''}\nissue_ids=${result.ids.join(',')}\nissue_date=${result.issueDate || result.today}\nprior_recovery=${result.priorRecovery===true}\ndry_run=${result.dryRun}\n`);
     if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, `## 뉴스레터 웹 발행\n\n\`\`\`json\n${JSON.stringify(result, null, 2)}\n\`\`\`\n\n메일 수락과 실제 수신은 별도 확인합니다.\n`);
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown release failure';

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {waitForLiveIssue,deliverBatches,SITE} from './delivery-client.mjs';
+import {waitForLiveIssue,deliverBatches,SITE,auditReceipts} from './delivery-client.mjs';
 const scheduled={id:'note-2026-11-03-example',date:'2026-11-03'};
 const late=new Date('2026-11-03T12:35:00Z');
 test('manifest title and original dated URL must match the validated manuscript',async()=>{
@@ -212,4 +212,23 @@ test('prior delivery preview is no-send and expiry prevents a POST',async()=>{
  assert.equal((await deliverBatches(PRIOR_ISSUE.id,options)).remaining,1);
  await assert.rejects(deliverBatches(PRIOR_ISSUE.id,{...options,clock:()=>Date.parse(recovery.expiresAt)}));
  await assert.rejects(deliverBatches(PRIOR_ISSUE.id,{...options,dryRun:false}));assert.equal(calls,1);
+});
+
+test('receipt audit is check-only, ignores provider events and refuses legacy or inconsistent counters',async()=>{
+ const record={readOnly:true,issueId:scheduled.id,existingReceipts:8,accepted:6,remaining:1,unresolved:1,cancelled:1,pending:0,quota:0,uncertain:1,rejected:0,appRemaining:74};
+ const audit=body=>auditReceipts(scheduled.id,{date:scheduled.date,contentVersion:'a'.repeat(64),tokenProvider:async()=>'test',fetcher:async(url,options)=>{
+  assert.equal(url,SITE+'/api/internal/check');assert.equal(JSON.parse(options.body).audit,true);
+  return Response.json(body);
+ }});
+ const counts=await audit({...record,delivered:5,bounced:1,email:'private@example.test'});
+ assert.equal(counts.accepted,6);assert.equal(counts.delivered,undefined);assert.equal(counts.email,undefined);
+ for(const bad of [{authenticated:true},{...record,accepted:7},{...record,quota:1},{...record,remaining:-1}])await assert.rejects(audit(bad));
+});
+test('approval expiry and midnight while requesting OIDC prevent the next POST',async()=>{
+ let sent=0;
+ const options={...deliveryOptions,fetcher:async()=>{sent++;}};
+ await assert.rejects(deliverBatches(scheduled.id,{...options,expiresAt:late.toISOString()}),/window/);
+ let time=+late;
+ await assert.rejects(deliverBatches(scheduled.id,{...options,clock:()=>time,tokenProvider:async()=>{time+=86400000;return 'fake';}}),/date changed/);
+ assert.equal(sent,0);
 });
