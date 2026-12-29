@@ -76,7 +76,7 @@ const project=fileURLToPath(new URL('../',import.meta.url));
 const {allIssues,documents}=await loadContent(project);
 const auditOnly=process.argv.includes('--audit');
 async function reconcile(source,contentVersion,stage) {
- const counts=await auditReceipts(source.id,{date:source.date,contentVersion,tokenProvider:oidcToken});
+ const counts=await auditReceipts(source.id,{date:source.date,contentVersion,tokenProvider:oidcToken,onRetry:info=>console.log(JSON.stringify(info))});
  // These are the only totals needed in public Actions logs. Keep capacity,
  // subscriber details and provider identifiers out of the log and summary.
  const {issueId,accepted,remaining,unresolved,existingReceipts}=counts;
@@ -90,7 +90,8 @@ if(auditOnly){
  const source=allIssues.find(i=>i.id===ids[0]&&i.status==='published'&&(!expectedDate||expectedDate===i.date));
  if(!source)throw new Error('Audit requires an exact published issue.');
  const counts=await reconcile(source,await publicationVersion(project,source,documents.get(source.id)),'receipt_audit');
- if(counts.remaining || !counts.existingReceipts)throw new Error('No receipt evidence or unattempted recipients. Operator review required.');
+ if(counts.remaining)throw new Error(`Receipt check completed. ${counts.remaining} eligible recipient(s) unattempted. No send performed.`);
+ if(!counts.existingReceipts)throw new Error('No receipt evidence. No send performed. Verify audience.');
  process.exit(0);
 }
 const recovery=expectedDate===PRIOR_ISSUE.date&&process.env.GITHUB_EVENT_NAME==='push'?(await contextFromEvent(project)).recovery:null;

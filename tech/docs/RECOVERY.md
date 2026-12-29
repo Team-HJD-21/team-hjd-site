@@ -26,6 +26,8 @@ GitHub Actions에서 **Publish newsletter at noon KST → Run workflow → main*
 gh workflow run publish-newsletter.yml --repo Team-HJD-21/team-hjd-site --ref main -f dry_run=true -f receipt_issue_id=EXISTING-ISSUE-ID
 ```
 
+조회 시 통신 오류나 일시적인 HTTP 500·502·503·504가 발생하면 5초 뒤, 이어서 15초 뒤에 최대 두 번 다시 읽습니다. 권한 거부, 버전 불일치, 정상 응답의 미시도·미해결 기록은 재시도 대상이 아닙니다. 수락 기록 조회가 성공해도 `remaining>0`이면 운영 조치가 필요하므로 작업 결과가 실패로 남습니다. 실제 발송 POST는 반복하지 않습니다.
+
 이 조회는 기존 main 발행 OIDC로 `/api/internal/check`만 호출합니다. 공개 호의 ID·날짜·콘텐츠 버전과 보관 범위를 대조합니다. D1 스키마 생성이나 만료 정리도 수행하지 않습니다. 발송 API에 검사 옵션을 직접 보내지 마세요. 30일이 지난 기록, 공개 버전 불일치, 조회 실패를 0건으로 처리하지 않습니다.
 
 |결과|조치|
