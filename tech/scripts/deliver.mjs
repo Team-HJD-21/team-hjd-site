@@ -4,18 +4,15 @@ import { loadContent } from './content.mjs';
 import { publicationVersion } from './publication-version.mjs';
 import { fileURLToPath } from 'node:url';
 import { waitForLiveIssue, deliverBatches, auditReceipts, checkConnection } from './delivery-client.mjs';
+import { resolve } from 'node:path';
+import { oidcToken } from './actions-oidc.mjs';
+import { verifyContinuation } from './same-day-delivery.mjs';
 import { contextFromEvent } from './release.mjs';
 import { PRIOR_ISSUE } from '../src/prior-issue-recovery.mjs';
 import { approvedNotice, DECEMBER_26_NOTICE } from '../src/delay-notice.mjs';
 const site='https://tech.teamhjd.com';
 const ids=(process.env.ISSUE_IDS||'').split(',').filter(Boolean);
 const expectedDate=process.env.ISSUE_DATE;
-async function oidcToken(){
- const auth=await fetch(`${process.env.ACTIONS_ID_TOKEN_REQUEST_URL}&audience=${encodeURIComponent(site)}`,{headers:{Authorization:`Bearer ${process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}`},signal:AbortSignal.timeout(15000)});
- if(!auth.ok)throw new Error('Actions OIDC unavailable.');
- const {value}=await auth.json();if(!value)throw new Error('Missing OIDC token.');
- console.log(`::add-mask::${value}`);return value;
-}
 if(process.argv.length>3 || process.argv[2]&&!['--check','--audit','--notice','--verify-web','--prior-dry-run'].includes(process.argv[2]))throw new Error('Unknown delivery mode.');
 if (process.argv.includes('--notice')) {
  const {NOTICE_ID, NOTICE_DRY_RUN} = process.env;
@@ -77,7 +74,7 @@ if(auditOnly){
  if(!source)throw new Error('Audit requires an exact published issue.');
  const counts=await reconcile(source,await publicationVersion(project,source,documents.get(source.id)),'receipt_audit');
  if(counts.remaining)throw new Error(`Receipt check completed. ${counts.remaining} eligible recipient(s) unattempted. No send performed.`);
- if(!counts.existingReceipts)throw new Error('No receipt evidence. No send performed. Verify audience.');
+ if(!counts.accepted)throw new Error('No accepted receipt evidence. No send performed. Verify audience.');
  process.exit(0);
 }
 const recovery=expectedDate===PRIOR_ISSUE.date&&process.env.GITHUB_EVENT_NAME==='push'?(await contextFromEvent(project)).recovery:null;
@@ -110,10 +107,14 @@ for(const issueId of ids){
   before=await reconcile(source,contentVersion,'receipt_preflight');
   if(before.appRemaining<before.remaining)throw new Error('Insufficient app capacity. No send.');
   if(!before.remaining){
-   if(!before.existingReceipts)throw new Error('No eligible recipients or receipts. Verify audience.');
+   if(!before.accepted)throw new Error('No eligible recipients or receipts. Verify audience.');
    console.log(JSON.stringify({stage:'already_processed',alreadyAccepted:before.accepted,acceptedThisRun:0}));
    continue;
   }
+ }
+ if(process.env.CONTINUATION){
+  verifyContinuation({root:resolve(project,'..'),issue:source,version:contentVersion,env:process.env,counts:before});
+  console.log(JSON.stringify({stage:'same_day_unattempted_only',issueId,remaining:before.remaining,alreadyAccepted:before.accepted}));
  }
  const result=await deliverBatches(issueId,{
   expectedDate,contentVersion,tokenProvider:oidcToken,recovery,dryRun:priorDryRun,expiresAt:process.env.EXPIRES_AT||undefined,
@@ -121,7 +122,7 @@ for(const issueId of ids){
  });
  if(priorDryRun){console.log(JSON.stringify({stage:'prior_recovery_dry_run',...result}));continue;}
  const after=await reconcile(source,contentVersion,'receipt_postflight');
- if(after.remaining||after.accepted!==before.accepted+result.acceptedThisRun)throw new Error('Receipt totals changed unexpectedly. Operator review required.');
+ if(!after.accepted||after.remaining||after.accepted!==before.accepted+result.acceptedThisRun)throw new Error('Receipt totals changed unexpectedly. Operator review required.');
  console.log(JSON.stringify({stage:'delivery_processing_complete',...result,alreadyAccepted:before.accepted,accepted:after.accepted}));
  if(process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY,
   `## 메일 발송 처리\n\n호: ${issueId}\n\n이번 실행 API 수락: ${result.acceptedThisRun}건 / 미시도: 0건 / 미해결: 0건\n\nAPI 수락은 받은편지함 도착과 다릅니다. 0건이면 기존 실행 기록 또는 수신 대상 유무를 함께 확인하세요.\n`);

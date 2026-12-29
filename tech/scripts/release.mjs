@@ -78,7 +78,7 @@ export function planRelease(issues, now = new Date(), { recovery = null } = {}) 
   }
   if (published.length && issues.some(i=>i.date===today && i.status==='scheduled')) fail('Both scheduled and published issues for the same date.');
   if (minutes < 11 * 60 + 57) return { state: 'before_release_time', today, ids: [] };
-  // Expose the ID for reconciliation only. A repeat needs explicit, valid recovery.
+  // An already published ID alone only authorizes reconciliation.
   if (published.length) return { state: 'already_published', today, ids: published.map(issue => issue.id) };
   // Retry a valid issue for the entire Seoul date. Never substitute another day.
   const ready = issues.filter(issue => issue.status === 'scheduled' && issue.date === today && Date.parse(issue.publishAt) <= now.getTime());
@@ -148,8 +148,24 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     if (args.length > 1 || args.some(arg => !['--write', '--check', '--from-event'].includes(arg))) fail('Use --check, --write, or --from-event.');
     const options = args[0] === '--from-event' ? await contextFromEvent(project) : { write: args.includes('--write') };
     const result = await release({ project, ...options });
+    // Only the normal first attempt of an automatic main job can pick up a
+    // marked publication. Dispatches, dry runs and old recovery approvals cannot.
+    if (args[0] === '--from-event' && result.state === 'already_published' && options.write && !options.recovery) {
+      const { automaticRun, planContinuation } = await import('./same-day-delivery.mjs');
+      if (automaticRun(process.env)) {
+        const { loadContent } = await import('./content.mjs');
+        const { publicationVersion } = await import('./publication-version.mjs');
+        const { oidcToken } = await import('./actions-oidc.mjs');
+        const { allIssues, documents } = await loadContent(project);
+        const issue = allIssues.find(i => i.id === result.ids[0]);
+        const version = await publicationVersion(project, issue, documents.get(issue.id));
+        result.continuation = await planContinuation({root:resolve(project,'..'), issue, version,
+          env:process.env, tokenProvider:oidcToken, report:record=>console.log(JSON.stringify(record))});
+        result.sendAuthorized = Boolean(result.continuation);
+      }
+    }
     console.log(JSON.stringify(result));
-    if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, `changed=${result.changed}\nalready_published=${result.state==='already_published'}\nsend_authorized=${result.sendAuthorized}\nexpires_at=${result.expiresAt||''}\nissue_ids=${result.ids.join(',')}\nissue_date=${result.issueDate || result.today}\nprior_recovery=${result.priorRecovery===true}\ndry_run=${result.dryRun}\n`);
+    if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, `changed=${result.changed}\nalready_published=${result.state==='already_published'}\nsend_authorized=${result.sendAuthorized}\ncontinuation=${result.continuation||''}\nexpires_at=${result.expiresAt||''}\nissue_ids=${result.ids.join(',')}\nissue_date=${result.issueDate || result.today}\nprior_recovery=${result.priorRecovery===true}\ndry_run=${result.dryRun}\n`);
     if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, `## 뉴스레터 웹 발행\n\n\`\`\`json\n${JSON.stringify(result, null, 2)}\n\`\`\`\n\n메일 수락과 실제 수신은 별도 확인합니다.\n`);
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown release failure';

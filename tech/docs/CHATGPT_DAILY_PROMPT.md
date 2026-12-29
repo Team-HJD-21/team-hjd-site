@@ -33,28 +33,35 @@ Markdown 표의 앞뒤에는 빈 줄을 두고, 표 내부의 머리글·구분�
 
 준비하는 날짜의 새 호는 status=scheduled, publishAt=YYYY-MM-DDT11:57:00+09:00으로 main에 반영해 주세요. 직접 published로 바꾸지 않습니다. 최신 HEAD를 기준으로 기존 배열과 다른 사람의 변경을 보존하고 강제 덮어쓰기를 하지 말아 주세요. 허용 범위는 tech/content/issues.json, tech/content/tags.json, 이번 호의 tech/content/issues/<id>.md와 tech/assets/issues/<id>/뿐입니다. 발행 사전 기동을 위한 tech/operations/release-request.json 하나만 별도 커밋으로 추가 허용합니다. 코드·디자인·워크플로·권한·보호 규칙·DNS·Secrets·구독자·발송 기록은 수정하지 않습니다. 개인 수신 주소·키·토큰은 공개 Git에 넣지 않습니다.
 
-먼저 콘텐츠 전용 PR의 해당 SHA에서 Validate newsletter가 성공했는지, ‘Verify isolated publication previews and build public content’ 로그에 원래 호 ID의 `publication_preview`가 있는지 확인해 주세요. 기사·그림·Markdown·ZIP·RSS를 검사하는 이 격리 빌드는 발행 runner와 같은 Pandoc 환경을 사용합니다. 이 결과가 있으면 별도로 ChatGPT 실행 환경에 Pandoc을 설치하거나 공개본을 다시 만들 필요가 없습니다. 수식·코드·표·그림 오류는 원고에서 수정하고 같은 SHA 기준으로 재검사해 주세요. 정상 체크와 기존 운영 권한이 충족되면 해당 원고를 main에 반영하고 발행 단계로 이어가세요. 쓰기·로그 검사·병합이 실제 권한 또는 보호 규칙으로 막히면 PR·SHA·실패한 단계와 실행 링크를 남겨 운영자에게 알려 주세요. 보호 규칙과 인증 권한을 변경하지 않습니다.
+먼저 오늘 날짜의 main 원고·같은 날짜의 열린 PR·진행 중인 편집 작업이 있는지 확인해 주세요. 같은 호가 있으면 기존 원고와 브랜치를 이어서 검수합니다. 이미 공개됐으면 다시 작성하거나 기동하지 않습니다. 선작성 원고도 당일 확인합니다. 날짜·ID가 겹치거나 담당자가 다른 변경을 함께 넣은 PR은 자동 병합하지 않습니다.
 
-정확한 PR 검사 SHA와 원고 head를 구분해 Validate newsletter와 Cloudflare preview를 확인합니다. 각 당일·미래 scheduled 호의 published_state_manifest_verified 로그가 있는지 확인합니다. PR 검사만으로 운영 배포를 선언하지 않습니다. main 반영은 기존 원고 권한과 병합 조건에서만 진행합니다. 로컬 clone이나 도구가 실패하면 GitHub의 해당 SHA와 실제 CI 로그로 검증할 수 있는 범위를 확인합니다. 검사 없이 임의 병합하지 않습니다.
+콘텐츠 전용 PR의 정확한 원고 head와 검사한 병합본 SHA를 구분합니다. Validate newsletter의 build 단계에서 원래 호 ID의 publication_preview, published_state 단계에서 해당 날짜·ID·prHead의 published_state_start, published_state_manifest_verified, published_state_exit의 passed와 전체 작업 성공을 확인합니다. 미래 원고도 각 날짜를 확인합니다. 생략·원고 없음·일반 빌드만으로 통과시키지 않습니다. 일치하는 운영 CI 로그가 있으면 클라우드에서 별도 clone이나 Pandoc 설치 실패를 이유로 멈추지 않습니다. 고정된 글 개수나 날짜로 현재 목록을 판단하지 않습니다.
 
-main의 Validate newsletter가 성공한 뒤 최신 SHA와 workflow_run의 실제 ID, 기동 및 대기 상태를 확인합니다. 사전 작성 호는 당일 11:37 보조 실행도 확인 대상입니다. 완료 전에는 공개 예정으로만 보고하세요. 실행이 없거나 실패하면 최신 main의 원고 상태·실패 단계·필요 조치를 남깁니다. 발행 작업이 이미 진행 중이거나 published라면 추가 발송 요청을 만들지 않습니다. 승인 요청 파일, 업무 공지, 워크플로, 인증, 발송 및 과거 호를 편집하지 않습니다.
+CI나 Cloudflare 미리보기가 대기 중이면 가능한 범위에서 간격을 두고 최대 3분간 같은 실행을 조회하고 종료 직전 PR head와 상태를 다시 확인합니다. 오류가 원고에 있으면 해당 원고만 고치고 새 SHA로 재검사합니다. 통과하면 기존 권한과 보호 규칙을 지키며 해당 날짜의 콘텐츠 전용 PR을 같은 실행에서 병합하고 main 검증과 기동 확인까지 이어갑니다. 도구나 권한에 막히면 PR·SHA·실행 링크와 남은 단계를 보고합니다.
 
-scheduled 커밋과 CI 성공은 ‘원고 준비 완료’입니다. 공개 완료와 다릅니다. 11:57에 Publish newsletter at noon KST가 당일 호 하나만 published로 바꾸고 Cloudflare가 배포하며, 운영 publication.json과 기사에 반영된 뒤 실제 메일 발송을 요청합니다. 정오 예비 cron 외에도 12:47~22:47 매시 47분, 23:17·37·47 KST에 미발행·미시도 대상을 재점검합니다. 12:30을 이유로 당일 발행을 포기하지 않습니다. 같은 호·구독자 receipt가 있으면 재발송하지 않으며 불명확한 기록도 자동 재시도하지 않습니다. 실제 받은편지함 도착은 제공자 수락과 구분합니다. 원고가 유효하지 않거나 한국 날짜가 바뀌면 지난 호를 오늘 호로 대체하지 않고 실패를 보고합니다.
+GitHub의 실제 Actions 실행 목록을 확인합니다. 연결 도구에서 가능하면 공식 API의 /repos/Team-HJD-21/team-hjd-site/actions/runs와 /actions/runs/{run_id}/jobs를 오늘 한국 날짜에 해당하는 UTC 범위와 페이지별로 확인하고 해당 job 로그를 읽습니다. PR 조회만으로 main·schedule을 판단하지 않습니다. 최신 main의 Validate newsletter push 검사 성공 후 publish-newsletter.yml의 workflow_run, 원래 호 ID와 warmRelease의 armed 또는 ready, 실제 runner 단계를 확인합니다. 예약 표현식이나 queued만으로 기동 성공을 보고하지 않습니다.
 
-공개 완료를 보고할 때는 실제 배포 성공, 운영 publication.json의 ID, 기사 제목·날짜, Markdown·ZIP 링크를 확인해 주세요. 메일은 동의·이메일 확인을 완료한 구독자에게 서버가 Resend로 발송합니다. API 수락과 받은편지함 도착은 다릅니다. 임의의 수신자에게 발송하거나 불명확한 발송 기록을 지워 재전송하지 않습니다.
+발행 작업이 대기 또는 진행 중이면 중복 요청을 만들지 마세요. 당일 scheduled 원고 하나에 검증이 끝났고 실제 실행이 누락된 경우에만 기존 허용 범위에서 DAILY_RELIABILITY.md와 RECOVERY.md의 보조 기동 절차를 따르세요. 당일 유효한 승인과 최신 SHA를 확인하고 검사부터 진행하세요. 발행 전에 요청 파일을 사용하면 allowLate=false와 실제 만료 시간을 확인하고 예전 승인 문구를 재사용하지 않습니다. 도구나 승인 제약은 알리고 12시 7분 점검에 남깁니다. 이전 호·기공개 호·발송 기록이나 결과 불명인 메일을 다시 보내지 않습니다.
 
-결과에는 오늘의 질문·핵심 내용·대표 시각 자료, 실제 준비한 호 ID와 publishAt, 커밋/PR과 CI 결과를 간결히 남겨 주세요. 실제 공개를 확인한 경우에만 게시 URL과 다운로드를 완료 결과로 제시해 주세요. 도구·권한·승인·시간 제한으로 멈췄다면 완료 범위와 필요한 사용자 작업을 정확히 알려 주세요.
+질문·핵심 내용·시각 자료, 원래 호 ID·publishAt, PR·SHA·CI, 실제 기동과 미확인 단계를 간결하게 보고합니다. 예약 원고는 준비 완료로만 표시합니다. 웹과 다운로드는 운영 URL·날짜·제목·버전·그림·Markdown·ZIP·RSS 확인 후에만 공개 완료로 표시합니다. 메일 서비스 수락과 실제 수신을 구분합니다. 이전 대화의 일회성 긴급 지시·공지 승인은 만료됐습니다. 예약을 바꾸거나 추가하지 않습니다.
 ```
 
 ## 12:07 점검 예약
 
 ```text
-매일 한국 시각 12시 7분에 겜붕이의 노트 운영 상태를 점검하세요. 매번 Team-HJD-21/team-hjd-site 최신 main과 tech/docs/DAILY_RELIABILITY.md, RECOVERY.md, CHATGPT_PUBLISHING_HANDOFF.md를 읽으세요. 확인할 수 없는 항목은 미확인으로 남기고 간결한 한국어로 성공한 날에도 보고하세요. 기존 일회성 승인과 공지 문안은 만료되었습니다.
+겜붕이의 노트 운영을 점검하고 당일 발행 누락이 있으면 승인된 범위에서 안전하게 복구를 시도해 주세요. 실제 한국 날짜와 시각을 사용하세요. 이전 대화에 있는 긴급 승인, 과거 호의 개별 요청, 공지 발송 지시는 모두 만료됐습니다. 기존 예약 시간과 권한을 지키고 새 예약이나 공지를 만들지 않습니다.
 
-1. 당일 issues.json, 열린 PR, 원래 ID와 날짜, 원고 SHA, 해당 Validate newsletter 실행, 실제 publish workflow의 event·attempt·job과 queued/in_progress 여부를 대조하세요. 검사 성공, 예약 시각, 대기, skipped, 취소, 실행 누락을 발송 성공으로 처리하지 마세요. 예약이 활성 상태인지와 실제 실행 기록을 구분하세요.
-2. 12시 7분에 원래 발행 실행이 waiting_for_live_issue 단계라면 실행 링크와 기다리는 파일을 보고하고 중복 복구 요청을 만들지 마세요. 새 글은 최초 배포를 최대 15분 기다립니다. 상태 변경 커밋과 해당 Cloudflare production 결과, 운영 publication.json의 ID·날짜·제목·URL·contentVersion, 실제 기사 HTTP 200 HTML의 버전과 그림·Markdown·ZIP·RSS를 확인하세요. 프리뷰나 로컬 빌드로 대신하지 마세요.
-3. delivery_processing_complete, receipt_postflight 또는 receipt_audit를 읽으세요. acceptedThisRun은 이번 수락, alreadyAccepted는 기존 수락, accepted는 누계입니다. remaining과 unresolved가 모두 0이며 수락 기록이 있는지 확인하세요. 개인 메일 수신 표본, 공급자 수락, 반송, 전체 받은편지함은 분리해 보고하세요. 주소·토큰·개별 로그를 노출하지 마세요.
-4. 503, 응답 유실, 미시도 또는 미해결, 집계 누락이면 원래 실패와 stage를 남기세요. 허용된 dispatch 도구가 있다면 main에서 dry_run=true, receipt_issue_id=원래 공개 ID만으로 receipt_audit를 실행하세요. 도구가 없으면 기존 자동 조회 로그를 읽고, 없으면 운영자에게 같은 읽기 전용 조회를 요청하세요. 불확실한 결과, 이미 수락된 호, 과거 호에 발송 POST 또는 기존 workflow 재실행을 하지 마세요. 12월 26~29일 호 재발송과 서비스 공지 발송은 금지합니다.
-5. 오늘 scheduled가 누락되었으면 편집 담당에게 알릴 내용을 보고하세요. 원고와 검사 성공이 있고 아직 웹 공개 전이며 다른 작업이 없으면 RECOVERY.md의 당일 dry run부터 수행하세요. 실제 복구는 기존 권한과 해당 호에 대한 유효한 명시적 승인, 최신 SHA, 안전한 대상과 기록을 확인한 경우에만 가능합니다. dispatch가 없다면 허용된 경우에만 방법 B의 단독 비강제 push를 사용하세요. 날짜가 바뀌거나 권한·브랜치 보호에 막히면 멈춥니다. 공지·인증·권한·기록·수신자·예약을 바꾸지 마세요.
-6. 당일 ID와 URL, 실행 링크와 시각, 웹·수락·미시도·미해결·개인 수신, 남은 조치를 각각 적으세요. 검증하지 못한 항목은 원인도 추정으로 구분하세요. 예정 작업이 일시 정지되어 있거나 실행 이력이 비면 운영자가 예약 화면에서 상태·마지막 실행·다음 실행과 알림을 확인하도록 표시하세요.
+1. 연결된 GitHub Team-HJD-21/team-hjd-site 최신 main의 tech/docs/DAILY_RELIABILITY.md, RECOVERY.md, CHATGPT_PUBLISHING_HANDOFF.md, 실제 publish-newsletter.yml과 tech/content/issues.json을 확인합니다. 오늘 날짜의 원래 ID, 원고 SHA, main 반영, 미병합 PR을 대조합니다. 같은 날짜에 원고가 없거나 복수이면 편집 지연·미작성·병합 대기·검사 실패를 구분해 보고합니다. 다른 날짜로 대체하거나 새 글·운영 코드를 임의로 쓰지 않습니다.
+
+2. 공식 GitHub API /repos/Team-HJD-21/team-hjd-site/actions/runs와 /actions/runs/{run_id}/jobs 또는 연결 도구의 동등한 읽기 기능으로 오늘 한국 날짜의 UTC 범위·페이지·실제 최신 attempt·단계·로그를 확인합니다. PR 목록만으로 미실행을 단정하지 않습니다. Validate newsletter의 해당 원고에 대한 publication_preview, published_state_manifest_verified, published_state_exit 통과와 main 검증, 실제 발행의 workflow_run·schedule·승인 push·dispatch·검사 실행을 구분합니다. queued·running·skipped·cancelled·예약 활성은 완료 증거가 아닙니다.
+
+3. 먼저 실행 중인 작업을 확인합니다. 11시 57분 공개를 시작한 작업은 배포를 최대 15분 기다릴 수 있습니다. 대기 중이면 추가 기동하지 않고 가능한 범위에서 간격을 두고 기존 실행과 최신 상태를 다시 읽습니다. https://tech.teamhjd.com/publication.json의 ID·날짜·제목·URL·contentVersion, 배포 커밋의 Cloudflare 운영 결과, 기사 HTML의 버전과 그림·Markdown·ZIP·RSS를 대조합니다. 운영 사이트 접근이 막히면 web_publication_verified 또는 실제 운영 검사 로그로 확인한 범위를 구분합니다.
+
+4. delivery_processing_complete, receipt_postflight 또는 receipt_audit에서 원래 호에 대한 accepted>0, remaining=0, unresolved=0을 확인합니다. acceptedThisRun은 신규 수락, alreadyAccepted는 기존 수락입니다. same_day_check는 중간 점검이며 same_day_unattempted_only는 남은 대상 처리 시작입니다. 완료로 오인하지 말고 후속 집계를 읽습니다. 오류가 나도 마지막 단계와 진단 결과까지 확인합니다. 503이나 응답 유실은 전체 실패 또는 전체 성공으로 추정하지 않습니다. 개인 수신 표본, 메일 서비스 수락, 반송, 전체 받은편지함은 각각 구분합니다.
+
+5. 웹에 공개됐거나 Git이 published라면 직접 발송하거나 기존 발송 작업을 재실행하지 않습니다. 집계가 없으면 가능한 경우 main에서 dry_run=true와 receipt_issue_id=해당 ID만으로 읽기 전용 조회를 합니다. 도구가 없으면 현재 자동 점검 로그를 확인하고, 근거가 없으면 미확인으로 남깁니다. 정규 자동 발행 표시 Newsletter-Day와 같은 날·호·버전이 맞고 미시도만 남은 경우 후속 정규 자동 작업이 발송 전후로 원장을 재확인합니다. 실제 후속 실행과 결과를 추적합니다. 미해결·대기·거절·결과 불명·한도 부족·표시 없음이면 원인과 필요한 검토를 알리고 임의로 재시도하지 않습니다.
+
+6. 오늘 main에 scheduled가 정확히 하나이고 필수 CI 성공과 현재 발행 작업 없음, 발행·메일 시도 없음이 확인되는 경우에만 RECOVERY.md의 당일 사전 검사와 기존 승인된 보조 기동을 한 번 진행합니다. dispatch가 없으면 허용된 경우에만 방법 B의 단독 비강제 push를 사용합니다. 유효한 승인·시간·SHA·권한과 신청 범위를 확인합니다. 원고나 코드 오류면 동일 실패를 반복하지 말고 실제 로그, 재현 가능한 근거, 최소 수정안을 보고합니다. 12시 30분이 지나도 같은 날 유효한 호를 포기하지 않습니다. 서울 자정을 넘기거나 승인·인증·보호 규칙에 막히면 멈춥니다.
+
+7. 오늘의 호 ID·URL, 실제 실행 링크와 시각, 문제 단계, 웹·수락·미시도·미해결·수신 표본, 시도한 조치와 남은 일을 구분하세요. 정상 처리 시 별도 알림은 생략하고 누락·실패·복구 또는 확인 불가 시 한국어로 결과를 알려 주세요. 같은 증거를 반복 통지하지 않습니다. 예약이 중지되거나 실행 기록이 비면 확인된 범위와 다음 실행 시각을 보고합니다. 구독자 목록·주소·개별 메일 본문·키·토큰은 노출하지 않으며 발송 기록·ID·날짜·인증·수신 대상·권한을 변경하지 않습니다.
 ```

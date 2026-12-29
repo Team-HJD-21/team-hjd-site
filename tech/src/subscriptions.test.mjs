@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {handleSubscription,CONSENT_VERSION,SITE,verifyActionsToken,SCHEMA} from './subscriptions.mjs';
+import {remainingPlan} from '../scripts/same-day-delivery.mjs';
 import {renderEmail} from './email-template.mjs';
 import {auditReceipts,checkConnection,deliverBatches} from '../scripts/delivery-client.mjs';
 import {DELAY_NOTICE, DECEMBER_26_NOTICE} from './delay-notice.mjs';
@@ -625,6 +626,24 @@ test('Actions client, signed Worker, SQLite and mocked provider agree at the fin
   assert.equal(after.appRemaining,90-delivered);
   assert.equal(new Set(f.sent.map(m=>m.to[0])).size,delivered);
   assert.ok(f.sent.every(m=>m.to[0].startsWith('reader-')));
+  if(mode==='lost_batch'){
+   // A later run must reconcile before sending to anyone else. No replay of
+   // accepted recipients, no newly joined subscribers and no withdrawn consent.
+   assert.equal(remainingPlan(after),'3/0/4');
+   insert.run('later','later','later@example.test','active',CONSENT_VERSION,auth.now+1,1,1,1,auth.now+1,auth.now+1,auth.now+1);
+   f.db.raw.exec("UPDATE subscribers SET email_consent=0 WHERE id='reader-6'");
+   f.advance(2);
+   const resumed={...options,fetcher:async(url,init)=>f.call(new URL(url).pathname,JSON.parse(init.body),init.headers)};
+   const next=await auditReceipts(issueId,resumed);
+   assert.equal(remainingPlan(next),'3/0/3');
+   const result=await deliverBatches(issueId,resumed);
+   assert.equal(result.acceptedThisRun,3);
+   assert.equal(f.sent.length,6);
+   assert.equal(new Set(f.sent.map(m=>m.to[0])).size,6);
+   assert.ok(!f.sent.some(m=>['reader-6@example.test','later@example.test'].includes(m.to[0])));
+   assert.equal(remainingPlan(await auditReceipts(issueId,resumed)),'');
+  }else if(mode==='uncertain'||mode==='too_many')assert.throws(()=>remainingPlan(after));
+  else assert.equal(remainingPlan(after),'');
   f.db.raw.close();
  }
 });
