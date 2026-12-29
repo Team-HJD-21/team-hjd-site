@@ -137,6 +137,7 @@ jobs:
         env:
           ISSUE_IDS: ${{ steps.gate.outputs.issue_ids }}
           ISSUE_DATE: ${{ steps.gate.outputs.issue_date }}
+          FRESH_PUBLICATION: ${{ steps.publish.outcome == 'success' && steps.gate.outputs.changed == 'true' && steps.gate.outputs.expires_at == '' }}
         run: node tech/scripts/deliver.mjs --verify-web
       - name: Check authenticated delivery connection without sending email
         id: connection

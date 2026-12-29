@@ -3,7 +3,7 @@ import { appendFile, readFile } from 'node:fs/promises';
 import { loadContent } from './content.mjs';
 import { publicationVersion } from './publication-version.mjs';
 import { fileURLToPath } from 'node:url';
-import { waitForLiveIssue, deliverBatches, auditReceipts } from './delivery-client.mjs';
+import { waitForLiveIssue, deliverBatches, auditReceipts, checkConnection } from './delivery-client.mjs';
 import { contextFromEvent } from './release.mjs';
 import { PRIOR_ISSUE } from '../src/prior-issue-recovery.mjs';
 import { approvedNotice, DECEMBER_26_NOTICE } from '../src/delay-notice.mjs';
@@ -41,11 +41,6 @@ if (process.argv.includes('--notice')) {
  process.exit(0);
 }
 if(process.argv.includes('--check')){
- const token=await oidcToken();
- const claims=JSON.parse(Buffer.from(token.split('.')[1],'base64url').toString());
- const header=JSON.parse(Buffer.from(token.split('.')[0],'base64url').toString());
- const {verifyActionsToken}=await import('../src/subscriptions.mjs');
- console.log(JSON.stringify({oidcDiagnostics:{algorithm:header.alg,audience:claims.aud,repository:claims.repository,subject:claims.sub,ref:claims.ref,workflow:claims.workflow_ref,lifetime:claims.exp-claims.iat,notBeforeDelta:claims.nbf-Date.now()/1000,expiresIn:claims.exp-Date.now()/1000,localVerification:await verifyActionsToken(token)}}));
  let readOnly=false;
  if(process.env.GITHUB_EVENT_NAME==='push'){
   const project=fileURLToPath(new URL('../',import.meta.url));
@@ -56,19 +51,10 @@ if(process.argv.includes('--check')){
    if(!readOnly)throw new Error('Expected bounded prior preview approval.');
   }
  }
- for(let attempt=1;attempt<=3;attempt++){
- try{
- const response=await fetch(`${site}/api/internal/check`,{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify(readOnly?{priorRecovery:true,dryRun:true}:{}),signal:AbortSignal.timeout(30000)});
- const checked=await response.json();
-
- if(!response.ok||checked?.authenticated!==true||checked.databaseReady!==true||checked.mailConfigured!==true||checked.readOnly!==true)throw new Error(`Authenticated connection check failed (${response.status}).`);
- break;
- }catch{
-  console.log(JSON.stringify({stage:'connection_check_failed',attempt}));
-  if(attempt===3)throw new Error('Read-only authenticated check failed. No delivery attempted.');
-  await new Promise(resolve=>setTimeout(resolve,attempt*3000));
- }
- }
+ const checked=await checkConnection({
+  tokenProvider:oidcToken,priorPreview:readOnly,onRetry:info=>console.log(JSON.stringify(info))
+ });
+ console.log(JSON.stringify(checked));
  process.exit(0);
 }
 if(ids.length!==1) throw new Error('Exactly one released issue ID is required.');
@@ -104,6 +90,7 @@ for(const issueId of ids){
  if(!source)throw new Error('The delivery target must be the validated published issue for the release date.');
  const contentVersion=await publicationVersion(project,source,documents.get(source.id));
  const issue=await waitForLiveIssue(issueId,{
+  freshPublication:process.argv.includes('--verify-web')&&process.env.FRESH_PUBLICATION==='true',
   expectedDate,expectedArticleUrl:`${site}/${source.date}/${source.slug}/`,expectedTitle:source.title,expectedVersion:contentVersion,recovery,
   onProgress:result=>console.log(JSON.stringify(result))
  });

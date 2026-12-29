@@ -90,6 +90,7 @@ function normalizeEmail(value) {
  const email = value.trim().toLowerCase();
  return email.length <= 254 && /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\.[a-z]{2,63}$/.test(email) && !email.includes('..') ? email : null;
 }
+const seoulDay = milliseconds => new Date(milliseconds+9*3600000).toISOString().slice(0,10);
 async function send(env, fetcher, db, {receipt, subscriber, purpose, now, subject, text, date, url, unsubscribe, recovery = null, clock = Date.now, markStage = () => {}, cutoff = now}) {
  // An uncertain provider response is never retried automatically with a new receipt.
  if(recovery&&(!priorApproval(recovery,clock())||Date.parse(recovery.expiresAt)-clock()<20000))return 'uncertain';
@@ -116,6 +117,12 @@ async function send(env, fetcher, db, {receipt, subscriber, purpose, now, subjec
  try {
   // A reserved pending receipt is deliberately preserved if the approval expires before the provider call.
   if(recovery&&(!priorApproval(recovery,clock())||Date.parse(recovery.expiresAt)-clock()<20000))return 'uncertain';
+  // Rendering and D1 writes can cross midnight even after the loop check.
+  // Keep the reservation for operator review, just like an expired approval.
+  if(bulk && !recovery && seoulDay(clock())!==date){
+   markStage('date_changed');
+   return 'uncertain';
+  }
   markStage('provider_fetch');
   const response = await fetcher('https://api.resend.com/emails', {method:'POST',redirect:'manual',headers:{Authorization:`Bearer ${env.RESEND_API_KEY}`,'Content-Type':'application/json','Idempotency-Key':receipt},body:JSON.stringify(payload),signal:AbortSignal.timeout(15000)});
   if (!response.ok) {
@@ -191,7 +198,7 @@ async function deliverToSubscribers(env, fetcher, pause, {purpose, id, subject, 
  const {results} = await db.prepare(`SELECT id,email FROM subscribers WHERE ${eligible} ORDER BY created_at,id LIMIT 3`).bind(cutoff,prefix).all();
  let failedStage;
  for (const subscriber of results) {
-  if(regular && new Date(clock()+9*3600000).toISOString().slice(0,10)!==date) {
+  if(!recovery && seoulDay(clock())!==date) {
    failedStage='date_changed';break;
   }
   if(recovery&&!priorApproval(recovery,clock()))return json({[key]:id,...counts,remaining:await remaining(),unresolved:await unresolved()},409);
@@ -228,6 +235,13 @@ export async function handleSubscription(request, env, {fetcher=fetch, clock=()=
  try {
   // Checks, monitor and previews never initialize tables or run TTL cleanup.
   const priorPreview=path==='/api/internal/deliver'&&data?.priorRecovery===true&&data?.dryRun===true;
+  // Reject a misrouted preview or a stale client before schema/TTL writes.
+  if(path==='/api/internal/deliver' && data?.priorRecovery!==true){
+   if(!data || Array.isArray(data) || typeof data!=='object' ||
+      Object.keys(data).some(key=>!['issueId','contentVersion'].includes(key)))return json({error:'invalid_body'},400);
+   if(typeof data.issueId!=='string'||!/^[a-z0-9-]{1,80}$/.test(data.issueId))return json({error:'invalid_issue'},400);
+   if(typeof data.contentVersion!=='string'||!/^[a-f0-9]{64}$/.test(data.contentVersion))return json({error:'publication_version_mismatch'},409);
+  }
   if(path==='/api/internal/check'&&data?.priorRecovery===true){
    const token=(request.headers.get('authorization')||'').replace(/^Bearer /,'');
    const claims=JSON.parse(new TextDecoder().decode(unb64(token.split('.')[1])));
@@ -330,10 +344,9 @@ export async function handleSubscription(request, env, {fetcher=fetch, clock=()=
    const today = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(now*1000));
    const selected = approvedNotice(data?.noticeId);
     if (!selected || typeof data.dryRun !== 'boolean' || Object.keys(data).length !== 2 || today !== selected.date || now < selected.audienceCutoff) return json({error:'notice_unavailable'},409);
-   return await deliverToSubscribers(env,fetcher,pause,{...selected,cutoff:selected.audienceCutoff,purpose:'notice',now,dryRun:data.dryRun});
+   return await deliverToSubscribers(env,fetcher,pause,{...selected,cutoff:selected.audienceCutoff,purpose:'notice',now,clock,dryRun:data.dryRun});
   }
   if(internal) {
-   if(data?.audit!==undefined)return json({error:'invalid_body'},400);
    let recovery=null;
    if(data.priorRecovery!==undefined||data.dryRun!==undefined){
     if(path!=='/api/internal/deliver'||data.priorRecovery!==true||typeof data.dryRun!=='boolean'||Object.keys(data).length!==4||data.issueId!==PRIOR_ISSUE.id||data.contentVersion!==PRIOR_ISSUE.version)return json({error:'prior_recovery_unavailable'},409);
@@ -370,7 +383,7 @@ export async function handleSubscription(request, env, {fetcher=fetch, clock=()=
    const matches=manifest.issues?.filter(i=>i.id===data.issueId||i.date===issueDate)||[];
    const issue=matches.length===1&&matches[0].id===data.issueId&&matches[0].date===issueDate?matches[0]:undefined;
    if(recovery&&(issue?.url!==`${SITE}/${PRIOR_ISSUE.date}/${PRIOR_ISSUE.slug}/`||issue?.title!==PRIOR_ISSUE.title||issue?.summary!==PRIOR_ISSUE.summary))return json({error:'prior_manifest_issue_mismatch'},409);
-   if(data.contentVersion!==undefined&&(!/^[a-f0-9]{64}$/.test(data.contentVersion)||issue?.contentVersion!==data.contentVersion))return json({error:'publication_version_mismatch'},409);
+   if(issue?.contentVersion!==data.contentVersion)return json({error:'publication_version_mismatch'},409);
    if(!issue || typeof issue.title!=='string' || typeof issue.summary!=='string' || typeof issue.url!=='string' || !issue.url.startsWith(`${SITE}/${issueDate}/`) || !/^\/[0-9]{4}-[0-9]{2}-[0-9]{2}\/[a-z0-9-]+\/$/.test(new URL(issue.url).pathname) || new URL(issue.url).origin!==SITE) return json({error:'issue_not_live'},409);
    const releaseClock=Object.fromEntries(new Intl.DateTimeFormat('en',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(now*1000)).map(({type,value})=>[type,value]));
    if(Number(releaseClock.hour)*60+Number(releaseClock.minute)<11*60+57) return json({error:'before_release_time'},409);
