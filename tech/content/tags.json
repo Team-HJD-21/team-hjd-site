@@ -1162,5 +1162,19 @@
       "associated alpha",
       "alpha texture filtering"
     ]
+  },
+  {
+    "id": "fixed-timestep-budget",
+    "group": "기법·원리",
+    "ko": "고정 스텝 예산",
+    "en": "Fixed Timestep Budget",
+    "aliases": [
+      "죽음의 나선",
+      "고정 시간 간격",
+      "스텝 상한",
+      "spiral of death",
+      "fixed timestep accumulator",
+      "maximumDeltaTime"
+    ]
   }
 ]
