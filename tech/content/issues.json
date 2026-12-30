@@ -1311,5 +1311,29 @@
       "technical-explainer"
     ],
     "publishedAt": "2026-12-29T03:35:05.179Z"
+  },
+  {
+    "id": "note-2026-12-30-fixed-timestep-budget",
+    "slug": "fixed-timestep-budget",
+    "title": "한 프레임이 길어졌는데 왜 다음 프레임은 더 길어질까요?",
+    "description": "고정 스텝의 누적 시간과 실제 계산 비용이 만드는 과부하 악순환, 스텝 예산 제한을 수치 예제로 설명합니다.",
+    "question": "한 프레임이 길어졌는데 왜 다음 프레임은 더 길어질까요?",
+    "summary": "밀린 고정 스텝을 처리하는 실제 시간이 시뮬레이션 시간보다 길면 다음 프레임에 더 많은 계산이 쌓입니다. 누적기와 스텝 상한으로 악순환을 이해하고 시간 손실과 계산 여유의 손익을 살펴봅니다.",
+    "date": "2026-12-30",
+    "status": "scheduled",
+    "publishAt": "2026-12-30T11:57:00+09:00",
+    "source": "content/issues/note-2026-12-30-fixed-timestep-budget.md",
+    "assetDirectory": "assets/issues/note-2026-12-30-fixed-timestep-budget",
+    "coverImage": "timestep-budget.svg",
+    "format": "기술 해설",
+    "tags": [
+      "engine-internals",
+      "physics",
+      "optimization",
+      "cpp",
+      "unity",
+      "fixed-timestep-budget",
+      "technical-explainer"
+    ]
   }
 ]
