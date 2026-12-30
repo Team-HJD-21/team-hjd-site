@@ -1320,7 +1320,7 @@
     "question": "한 프레임이 길어졌는데 왜 다음 프레임은 더 길어질까요?",
     "summary": "밀린 고정 스텝을 처리하는 실제 시간이 시뮬레이션 시간보다 길면 다음 프레임에 더 많은 계산이 쌓입니다. 누적기와 스텝 상한으로 악순환을 이해하고 시간 손실과 계산 여유의 손익을 살펴봅니다.",
     "date": "2026-12-30",
-    "status": "scheduled",
+    "status": "published",
     "publishAt": "2026-12-30T11:57:00+09:00",
     "source": "content/issues/note-2026-12-30-fixed-timestep-budget.md",
     "assetDirectory": "assets/issues/note-2026-12-30-fixed-timestep-budget",
@@ -1334,6 +1334,7 @@
       "unity",
       "fixed-timestep-budget",
       "technical-explainer"
-    ]
+    ],
+    "publishedAt": "2026-12-30T02:57:00.050Z"
   }
 ]
