@@ -1336,5 +1336,28 @@
       "technical-explainer"
     ],
     "publishedAt": "2026-12-30T02:57:00.050Z"
+  },
+  {
+    "id": "note-2026-12-31-position-quantization",
+    "slug": "position-quantization",
+    "title": "좌표의 소수점을 줄였는데 왜 네트워크 전송량은 그대로일까요?",
+    "description": "좌표의 허용 범위와 오차를 정하고 정수 비트 패킹으로 실제 전송 크기를 줄이는 원리를 알아봅니다.",
+    "question": "좌표의 소수점을 줄였는데 왜 네트워크 전송량은 그대로일까요?",
+    "summary": "소수점을 반올림해도 같은 32비트 float를 전송하면 크기는 줄지 않습니다. 위치의 범위와 허용 오차를 먼저 정해 정수로 양자화하고 직렬화 형식까지 바꿔야 합니다.",
+    "date": "2026-12-31",
+    "status": "scheduled",
+    "publishAt": "2026-12-31T11:57:00+09:00",
+    "source": "content/issues/note-2026-12-31-position-quantization.md",
+    "assetDirectory": "assets/issues/note-2026-12-31-position-quantization",
+    "coverImage": "position-grid.svg",
+    "format": "기술 해설",
+    "tags": [
+      "game-networking",
+      "optimization",
+      "cpp",
+      "unreal-engine",
+      "position-quantization",
+      "technical-explainer"
+    ]
   }
 ]
