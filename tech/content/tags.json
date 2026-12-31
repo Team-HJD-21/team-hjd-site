@@ -1176,5 +1176,17 @@
       "fixed timestep accumulator",
       "maximumDeltaTime"
     ]
+  },
+  {
+    "id": "position-quantization",
+    "group": "기법·원리",
+    "ko": "위치 양자화",
+    "en": "Position Quantization",
+    "aliases": [
+      "좌표 양자화",
+      "네트워크 양자화",
+      "position encoding",
+      "network quantization"
+    ]
   }
 ]
