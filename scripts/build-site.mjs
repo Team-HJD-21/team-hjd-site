@@ -55,6 +55,10 @@ for (const name of pages) {
   });
   writeFileSync(path.join(output,name),html);
 }
+// Share the year-end player by direct link only, outside the site navigation and sitemap.
+const rewind = 'rewind/2026/index.html';
+mkdirSync(path.dirname(path.join(output, rewind)), {recursive:true});
+cpSync(path.join(root, rewind), path.join(output, rewind));
 // This deployment contains public pages only: no drafts or operational notes.
 writeFileSync(path.join(output,'build-manifest.json'), JSON.stringify({version,resources:Object.fromEntries(fingerprinted)},null,2));
 console.log('Built cache-versioned public site:', output, 'version:', version);

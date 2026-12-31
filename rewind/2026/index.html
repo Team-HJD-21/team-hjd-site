@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow,noarchive,noimageindex">
+  <meta name="theme-color" content="#100e28">
+  <meta name="description" content="다섯 명이 만든 하나의 전장. Team HJD의 116일을 다시 봅니다.">
+  <title>2026 REWIND · Team HJD</title>
+  <style>
+    body{margin:0;background:#100e28;color:#fff6df;font:16px system-ui,sans-serif}
+    iframe{position:fixed;inset:0;width:100%;height:100%;border:0;background:#100e28}
+    a{position:fixed;bottom:10%;left:50%;transform:translateX(-50%);background:#ffda62;color:#100e28;padding:14px 24px;font-weight:700;text-align:center}
+  </style>
+</head>
+<body>
+  <iframe id="film" title="Team HJD 2026 리와인드" allow="autoplay; clipboard-write; web-share; fullscreen" referrerpolicy="no-referrer"></iframe>
+  <a id="open" href="https://team-hjd-rewind-2026.eagerart.chatgpt.site/">리와인드 직접 열기</a>
+  <script>
+    const film = document.getElementById('film');
+    const openLink = document.getElementById('open');
+    const player = new URL(openLink.href);
+    // Only the five numbered editions can be selected by a shared URL.
+    if (/^#[1-5]$/.test(location.hash)) player.hash = location.hash;
+    openLink.href = player.href;
+    openLink.hidden = true;
+    const fallback = setTimeout(() => { openLink.hidden = false; }, 15000);
+    window.addEventListener('message', event => {
+      if (event.origin !== player.origin || event.source !== film.contentWindow) return;
+      if (event.data?.type !== 'hjd-rewind-2026') return;
+      const member = event.data.member;
+      if (!Number.isInteger(member) || member < -1 || member > 4) return;
+      clearTimeout(fallback);
+      openLink.hidden = true;
+      history.replaceState(null, '', location.pathname + (member < 0 ? '' : '#' + (member + 1)));
+    });
+    film.src = player.href;
+  </script>
+</body>
+</html>
