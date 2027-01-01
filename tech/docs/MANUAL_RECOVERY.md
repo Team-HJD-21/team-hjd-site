@@ -15,7 +15,7 @@
 다음은 **2026년 11월 4일에만 유효한 예시**입니다. 자정이 지난 뒤 날짜나 ID를 바꿔 재사용하지 않습니다.
 
 ```sh
-gh workflow run publish-newsletter.yml --repo Team-HJD-21/team-hjd-site --ref main \
+gh workflow run publish-newsletter.yml --repo Team-HJD/team-hjd-site --ref main \
   -f dry_run=true -f allow_late=true -f confirm_recovery=true \
   -f recovery_issue_id=note-2026-11-04-reversed-z -f recovery_date=2026-11-04 \
   -f recovery_reason='Owner approved same-day recovery with existing IDs and delivery receipts preserved.'

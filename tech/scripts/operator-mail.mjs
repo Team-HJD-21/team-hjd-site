@@ -2,7 +2,8 @@ import {execFileSync} from 'node:child_process';
 import {readFile,appendFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {resolve} from 'node:path';
-import {REQUEST,REPO,OPERATOR,checksum,readPlan,isConfirmation,ownerPush} from '../src/operator-mail.mjs';
+import {matchesRepository, REPOSITORY} from '../src/github-identity.mjs';
+import {REQUEST,OPERATOR,checksum,readPlan,isConfirmation,ownerPush} from '../src/operator-mail.mjs';
 import {auditReceipts,deliverBatches,waitForLiveIssue,SITE} from './delivery-client.mjs';
 import {oidcToken} from './actions-oidc.mjs';
 import {loadContent} from './content.mjs';
@@ -17,7 +18,7 @@ const summary = async record => {
 };
 
 export function validatePush({env,event,head,parent,paths,request}){
-  check(env.GITHUB_REPOSITORY===REPO && env.GITHUB_REF==='refs/heads/main' &&
+  check(matchesRepository(env) && env.GITHUB_REF==='refs/heads/main' &&
     ownerPush({event_name:env.GITHUB_EVENT_NAME,actor_id:env.GITHUB_ACTOR_ID,run_attempt:env.GITHUB_RUN_ATTEMPT,sha:env.GITHUB_SHA}) &&
     event.ref===env.GITHUB_REF && event.forced===false && !event.deleted && !event.created &&
     event.before===parent && /^[0-9a-f]{40}$/.test(parent) && head===event.after && head===env.GITHUB_SHA &&
@@ -31,7 +32,7 @@ export function validatePush({env,event,head,parent,paths,request}){
 // cancelled, skipped, superseded or rerun preview cannot authorize execution.
 export async function requirePassedPreview(request,fetcher=fetch){
   check(isConfirmation(request),'Invalid approval.');
-  const base=`https://api.github.com/repos/${REPO}/actions/runs/${request.previewRun}`;
+  const base=`https://api.github.com/repos/${REPOSITORY}/actions/runs/${request.previewRun}`;
   const get=async suffix=>{
     const r=await fetcher(base+suffix,{redirect:'error',signal:AbortSignal.timeout(15000)});
     check(r.ok,'Could not confirm preview completion.');

@@ -4,7 +4,8 @@ import {generateKeyPairSync,privateDecrypt,createDecipheriv,constants,randomUUID
 import {inflateRawSync} from 'node:zlib';
 import {fileURLToPath} from 'node:url';
 import {resolve} from 'node:path';
-const exec=promisify(execFile),repo='Team-HJD-21/team-hjd-site';
+import {REPOSITORY as repo, REPOSITORY_ID, OWNER_ID} from '../../tech/src/github-identity.mjs';
+const exec=promisify(execFile);
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 export const seoulDate=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 async function gh(args,binary=false){return (await exec('gh',args,{windowsHide:true,encoding:binary?'buffer':'utf8',maxBuffer:8*1024*1024,timeout:45000})).stdout;}
@@ -41,6 +42,9 @@ export async function fetchSnapshot(date=seoulDate(),progress=()=>{}){
  const requestId=randomUUID(),keys=generateKeyPairSync('rsa',{modulusLength:2048});
  const publicKey=Buffer.from(JSON.stringify(keys.publicKey.export({format:'jwk'}))).toString('base64url');
  progress({phase:'GitHub 조회 요청 중'});
+ const target=JSON.parse(await gh(['api',`repos/${repo}`]));
+ if(target.full_name!==repo || String(target.id)!==REPOSITORY_ID || String(target.owner?.id)!==OWNER_ID)
+  throw new Error('MONITOR_REPOSITORY_MISMATCH');
  await gh(['workflow','run','monitor-newsletter.yml','--repo',repo,'--ref','main','-f',`request_id=${requestId}`,'-f',`date=${date}`,'-f',`public_key=${publicKey}`]);
  let run;
  for(let attempt=0;attempt<45;attempt++){

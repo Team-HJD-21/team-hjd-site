@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {approvalCode,validatePush,processPlan,requirePassedPreview} from './operator-mail.mjs';
-import {readPlan,OPERATOR,REPO,REQUEST} from '../src/operator-mail.mjs';
+import {readPlan,OPERATOR,REQUEST} from '../src/operator-mail.mjs';
 
 const stamp='2026-11-03T12:00:00+09:00', now=Date.parse(stamp);
 const draft={version:1,action:'preview',kind:'apology',requestedAt:stamp,cutoff:stamp,subject:'지연 안내',text:'오늘 정오 발행이 지연되어 죄송합니다. 점검 후 다시 안내하겠습니다.'};
@@ -10,11 +10,11 @@ const counts={accepted:6,remaining:1,cancelled:0,unresolved:0,existingReceipts:6
 const confirm=approval=>({version:1,action:'confirm',approval,previewSha:sha,previewRun:'123456789'});
 
 test('operator push requires the single owner, exact main revision, single file and first attempt',()=>{
- const env={GITHUB_REPOSITORY:REPO,GITHUB_EVENT_NAME:'push',GITHUB_ACTOR_ID:OPERATOR,GITHUB_REF:'refs/heads/main',GITHUB_RUN_ATTEMPT:'1',GITHUB_SHA:sha};
+ const env={GITHUB_REPOSITORY:'Team-HJD/team-hjd-site', GITHUB_REPOSITORY_ID:'1403035183', GITHUB_REPOSITORY_OWNER_ID:'183283930',GITHUB_EVENT_NAME:'push',GITHUB_ACTOR_ID:OPERATOR,GITHUB_REF:'refs/heads/main',GITHUB_RUN_ATTEMPT:'1',GITHUB_SHA:sha};
  const event={ref:env.GITHUB_REF,forced:false,after:sha,before:parent,head_commit:{message:'Notes ops: preview'}};
  const args={env,event,head:sha,parent,paths:REQUEST,request:draft};
  validatePush(args);
- for(const other of [{GITHUB_RUN_ATTEMPT:'2'},{GITHUB_ACTOR_ID:'0'},{GITHUB_EVENT_NAME:'schedule'},{GITHUB_REPOSITORY:'other/fork'},{GITHUB_REF:'refs/heads/topic'}]){
+ for(const other of [{GITHUB_RUN_ATTEMPT:'2'},{GITHUB_ACTOR_ID:'0'},{GITHUB_EVENT_NAME:'schedule'},{GITHUB_REPOSITORY:'other/fork'},{GITHUB_REPOSITORY_ID:'1'},{GITHUB_REPOSITORY_OWNER_ID:'2'},{GITHUB_REF:'refs/heads/topic'}]){
   assert.throws(()=>validatePush({...args,env:{...env,...other}}));
  }
  for(const change of [{head:parent},{paths:REQUEST+'\nother'},{event:{...event,forced:true}},{event:{...event,head_commit:{message:'Notes ops: confirm'}}}])

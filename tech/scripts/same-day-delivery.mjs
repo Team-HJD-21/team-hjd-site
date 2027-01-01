@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { isDeepStrictEqual } from 'node:util';
+import { matchesRepository } from '../src/github-identity.mjs';
 import { auditReceipts } from './delivery-client.mjs';
 
 const indexPath = 'tech/content/issues.json';
@@ -10,7 +11,7 @@ const seoul = new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Seoul', year:'num
 // This marker records the normal automatic publication, never a manual approval.
 // It cannot authorize access. Existing main workflow gates and OIDC still apply.
 export function automaticRun(env) {
-  return env.GITHUB_REPOSITORY === 'Team-HJD-21/team-hjd-site' &&
+  return matchesRepository(env) &&
     env.GITHUB_REF === 'refs/heads/main' && env.GITHUB_RUN_ATTEMPT === '1' &&
     ['workflow_run', 'schedule'].includes(env.GITHUB_EVENT_NAME);
 }

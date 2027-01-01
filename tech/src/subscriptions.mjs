@@ -1,3 +1,4 @@
+import {REPOSITORY, matchesWorkflow} from './github-identity.mjs';
 import {DAILY_MAIL_LIMIT, receiptSnapshot, receiptRange} from './receipt-audit.mjs';
 import {renderEmail} from './email-template.mjs';
 import {monitorSnapshot,encryptMonitorReport,redactMailTokens} from './monitor.mjs';
@@ -153,9 +154,10 @@ export async function verifyActionsToken(token, fetcher = fetch, now = Date.now(
   const parts = token.split('.'); if(parts.length!==3 || token.length>20000) return false;
   const header = JSON.parse(new TextDecoder().decode(unb64(parts[0])));
   const claims = JSON.parse(new TextDecoder().decode(unb64(parts[1])));
-  if(!['publish-newsletter.yml','monitor-newsletter.yml'].includes(workflow)||workflow==='monitor-newsletter.yml'&&claims.event_name!=='workflow_dispatch')return false;
+  if (!matchesWorkflow(claims, workflow)) return false;
   if(expectedEvent && claims.event_name !== expectedEvent) return false;
-  if(header.alg!=='RS256' || claims.iss!=='https://token.actions.githubusercontent.com' || claims.aud!==SITE || claims.sub!=='repo:Team-HJD-21@183283930/team-hjd-site@1403035183:ref:refs/heads/main' || claims.repository!=='Team-HJD-21/team-hjd-site' || claims.repository_id!=='1403035183' || claims.repository_owner_id!=='183283930' || claims.workflow_ref!==`Team-HJD-21/team-hjd-site/.github/workflows/${workflow}@refs/heads/main` || claims.ref!=='refs/heads/main' || !Number.isFinite(claims.exp) || claims.exp<=now || !Number.isFinite(claims.nbf) || claims.nbf>now+30 || !Number.isFinite(claims.iat) || claims.iat>now+30 || claims.iat<now-900 || claims.exp-claims.iat>900) return false;
+  if(header.alg!=='RS256' || claims.iss!=='https://token.actions.githubusercontent.com' || claims.aud!==SITE ||
+     !Number.isFinite(claims.exp) || claims.exp<=now || !Number.isFinite(claims.nbf) || claims.nbf>now+30 || !Number.isFinite(claims.iat) || claims.iat>now+30 || claims.iat<now-900 || claims.exp-claims.iat>900) return false;
   const response = await fetcher('https://token.actions.githubusercontent.com/.well-known/jwks', {signal:AbortSignal.timeout(10000)});
   if(!response.ok) return false;
   const {keys} = await response.json();
@@ -378,7 +380,7 @@ export async function handleSubscription(request, env, {fetcher=fetch, clock=()=
     const claims=JSON.parse(new TextDecoder().decode(unb64(token.split('.')[1])));
     if(claims.event_name!=='push'||typeof claims.sha!=='string'||!/^[a-f0-9]{40}$/.test(claims.sha))return json({error:'prior_recovery_unavailable'},409);
     priorStage='prior_approval_fetch_failed';
-    const approval=await fetcher(`https://raw.githubusercontent.com/Team-HJD-21/team-hjd-site/${claims.sha}/tech/operations/release-request.json`,{redirect:'manual',signal:AbortSignal.timeout(10000)});
+    const approval=await fetcher(`https://raw.githubusercontent.com/${REPOSITORY}/${claims.sha}/tech/operations/release-request.json`,{redirect:'manual',signal:AbortSignal.timeout(10000)});
     // Older Workers runtimes reject redirect:'error' before any network request.
     // Manual mode plus a strict non-2xx rejection preserves the no-redirect boundary.
     if(!approval.ok)return json({error:'prior_approval_http_failed'},503);

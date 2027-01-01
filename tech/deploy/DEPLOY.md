@@ -4,7 +4,7 @@
 
 - 운영 도메인: https://tech.teamhjd.com/ (연결 등록 후 DNS/HTTPS 활성 상태는 실제 화면에서 확인)
 - 기본 도메인: https://gambungi-notes.pages.dev/
-- 저장소: Team-HJD-21/team-hjd-site, 운영 브랜치 main
+- 저장소: Team-HJD/team-hjd-site, 운영 브랜치 main
 - Pages 프로젝트: gambungi-notes, 회사 도메인과 같은 Cloudflare 계정
 - 방식: 기존 Cloudflare Workers and Pages GitHub 앱의 Git integration
 - 소스 루트: tech

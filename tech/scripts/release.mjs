@@ -3,10 +3,10 @@ import { randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { resolve, join } from 'node:path';
+import { matchesRepository, REPOSITORY } from '../src/github-identity.mjs';
 import { PRIOR_ISSUE, priorApproval } from '../src/prior-issue-recovery.mjs';
 
 export const REQUEST_PATH = 'tech/operations/release-request.json';
-const REPOSITORY = 'Team-HJD-21/team-hjd-site';
 const ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const SHA = /^[a-f0-9]{40}$/;
 const fail = message => { throw new Error(message); };
@@ -39,7 +39,7 @@ export function validateRecovery(request, now = new Date()) {
 // A commit-based request is an explicit operator action, not a cron bypass or a PR hook.
 // It is accepted only as the sole change on a non-forced main push, against the approved base.
 export function validateRecoveryPush({ env, event, request, head, changedPaths }, now = new Date()) {
-  if (env.GITHUB_EVENT_NAME !== 'push' || env.GITHUB_REPOSITORY !== REPOSITORY || env.GITHUB_REF !== 'refs/heads/main') fail('Recovery push must be on this repository main branch.');
+  if (env.GITHUB_EVENT_NAME !== 'push' || !matchesRepository(env) || env.GITHUB_REF !== 'refs/heads/main') fail('Recovery push must be on this repository main branch.');
   if (event.ref !== 'refs/heads/main' || event.deleted || event.forced || event.created || !SHA.test(event.before || '') || !SHA.test(event.after || '') || /^0+$/.test(event.before)) fail('Invalid recovery push event.');
   if (event.after !== env.GITHUB_SHA || head !== event.after) fail('Stale recovery request: main has moved; create a fresh approval.');
   const approved = validateRecovery(request, now);
@@ -52,7 +52,7 @@ export function validateRecoveryPush({ env, event, request, head, changedPaths }
 // primary worker. PR/fork/failed/stale runs cannot authorize privileged work.
 export function validateValidatedRun({ env, event, head }) {
   const run = event.workflow_run;
-  if (env.GITHUB_EVENT_NAME !== 'workflow_run' || env.GITHUB_REPOSITORY !== REPOSITORY || env.GITHUB_REF !== 'refs/heads/main') fail('Validated release requires this repository main branch.');
+  if (env.GITHUB_EVENT_NAME !== 'workflow_run' || !matchesRepository(env) || env.GITHUB_REF !== 'refs/heads/main') fail('Validated release requires this repository main branch.');
   if (run?.name !== 'Validate newsletter' || run.conclusion !== 'success' || run.event !== 'push' || run.head_branch !== 'main' || run.head_repository?.full_name !== REPOSITORY) fail('Release requires successful main push validation from this repository.');
   if (!SHA.test(run.head_sha || '') || head !== run.head_sha) fail('Validated main has advanced; a same-day retry must revalidate the latest source.');
   return { write: true, recovery: null, validatedRun: true };
@@ -112,7 +112,7 @@ export async function release({ project, write = false, now = new Date(), recove
 }
 
 export async function contextFromEvent(project, env = process.env, now = new Date()) {
-  if (env.GITHUB_REPOSITORY !== REPOSITORY || env.GITHUB_REF !== 'refs/heads/main') fail('Publishing is limited to this repository main branch.');
+  if (!matchesRepository(env) || env.GITHUB_REF !== 'refs/heads/main') fail('Publishing is limited to this repository main branch.');
   const event = JSON.parse(await readFile(env.GITHUB_EVENT_PATH, 'utf8'));
   if (env.GITHUB_EVENT_NAME === 'schedule') return { write: true, recovery: null }; // Never load recovery approvals from cron.
   if (env.GITHUB_EVENT_NAME === 'workflow_run') {
