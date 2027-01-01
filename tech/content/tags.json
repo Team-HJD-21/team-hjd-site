@@ -1188,5 +1188,18 @@
       "position encoding",
       "network quantization"
     ]
+  },
+  {
+    "id": "transform-hierarchy-shear",
+    "group": "기법·원리",
+    "ko": "계층 변환의 전단",
+    "en": "Transform Hierarchy Shear",
+    "aliases": [
+      "비균일 스케일 전단",
+      "트랜스폼 전단",
+      "non-uniform scaling",
+      "affine shear",
+      "transform skew"
+    ]
   }
 ]
