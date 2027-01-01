@@ -1369,7 +1369,7 @@
     "question": "부모의 크기만 늘렸는데 왜 자식의 직각이 무너질까요?",
     "summary": "회전된 자식의 두 축에 부모의 비균일 스케일이 적용되면 축 사이의 각도까지 변합니다. 이 전단 변형은 위치·회전·축별 크기만으로는 그대로 표현할 수 없어 월드 행렬과 계층 구조를 함께 확인해야 합니다.",
     "date": "2027-01-01",
-    "status": "scheduled",
+    "status": "published",
     "publishAt": "2027-01-01T11:57:00+09:00",
     "source": "content/issues/note-2027-01-01-transform-hierarchy-shear.md",
     "assetDirectory": "assets/issues/note-2027-01-01-transform-hierarchy-shear",
@@ -1383,6 +1383,7 @@
       "csharp",
       "transform-hierarchy-shear",
       "technical-explainer"
-    ]
+    ],
+    "publishedAt": "2027-01-01T02:57:00.053Z"
   }
 ]
