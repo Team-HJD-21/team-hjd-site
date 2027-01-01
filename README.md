@@ -32,7 +32,7 @@ TeamHJD 대표 사이트. 정적 HTML과 CSS를 GitHub Pages로 배포합니다.
 문서 사이트는 별도 `team-hjd-docs` 저장소의 커밋된 문서로 배포합니다. 게임 소스·원본 게임 에셋·미공개 기획은 옮기지 않았고 기존 파일과 게임 저장소 공개 상태도 변경하지 않았습니다. 이관한 홍보 이미지와 문서는 여전히 공개입니다.
 
 - 대표 사이트: https://teamhjd.com/
-- 문서 사이트: https://docs.teamhjd.com/ (별도 저장소 Team-HJD-21/team-hjd-docs)
+- 문서 사이트: https://docs.teamhjd.com/ (별도 저장소 Team-HJD/team-hjd-docs)
 - 검증: `node scripts/check-site.mjs`
 - 언어: 오른쪽 위 목록에서 한국어 / English / 简体中文 선택. 선택을 브라우저에 저장하며 `?lang=en` 및 `?lang=zh-CN` 링크로도 열 수 있습니다. Docs 사이트는 별도이며 이 언어 선택은 대표 홈페이지에만 적용됩니다.
 - 언어 UI: 사이트 색상에 맞춘 드롭다운 목록. 현재 언어 강조와 키보드 접근 및 Escape 닫기 지원.
@@ -62,7 +62,7 @@ TeamHJD 대표 사이트. 정적 HTML과 CSS를 GitHub Pages로 배포합니다.
 
 슬라임을 실제 클릭으로 생성하면 Vibration API 지원 기기에서 20ms 진동을 한 번 요청합니다. 메뉴와 링크, 생성이 제한된 연속 클릭에는 진동하지 않습니다. 동작 줄이기 설정에서는 슬라임을 표시하되 진동 요청을 생략합니다. API 미지원·진동 차단·예외 상황에서도 슬라임은 정상 생성됩니다. 진동 하드웨어 및 시스템 설정에 따른 실제 동작은 기기에서 확인해야 합니다.
 
-DNS는 @ A 185.199.108.153 / 185.199.109.153 / 185.199.110.153 / 185.199.111.153과 www CNAME team-hjd-21.github.io를 유지합니다. docs CNAME team-hjd-21.github.io를 추가합니다. GitHub Pages 사용자 도메인은 이 저장소에서 teamhjd.com으로 등록합니다. Docs 저장소는 docs.teamhjd.com을 사용합니다.
+DNS는 @ A 185.199.108.153 / 185.199.109.153 / 185.199.110.153 / 185.199.111.153과 www CNAME team-hjd.github.io를 유지합니다. docs CNAME team-hjd.github.io를 추가합니다. GitHub Pages 사용자 도메인은 이 저장소에서 teamhjd.com으로 등록합니다. Docs 저장소는 docs.teamhjd.com을 사용합니다.
 
 메일용 MX와 TXT 및 도메인 검증 설정은 수정하지 않습니다. 인증서가 유효해진 뒤 HTTPS 강제를 활성화합니다.
 

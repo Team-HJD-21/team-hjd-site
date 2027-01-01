@@ -57,6 +57,10 @@ for (const value of ['Windows', 'macOS', '2027년 2월', '중국어', '싱글플
 assert.ok(!/데모|테스트|demo|playtest/i.test(game.match(/<main[\s\S]*?<\/main>/)?.[0] || game), 'Do not publish demo/test information');
 assert.ok(!/데모|테스트|demo|playtest/i.test(html.match(/<main[\s\S]*?<\/main>/)?.[0] || html), 'Do not publish demo/test information');
 const press = readFileSync('press/index.html', 'utf8');
+for (const page of [html, game, press]) {
+  const footer = page.match(/<footer\b[\s\S]*?<\/footer>/)?.[0];
+  assert.ok(footer?.includes('href="https://github.com/Team-HJD"'), 'Missing current GitHub organization in footer');
+}
 for (const value of ['wm4V9DZsgH8', '출처', '변형', '학습', '권장 사항']) assert.ok(press.includes(value));
 for (let index=1; index<=5; index++) assert.ok(existsSync(`assets/press/Gameplay_Example${index}.png`));
 const robots = readFileSync('robots.txt','utf8').replace(/\r\n/g, '\n');
