@@ -1,7 +1,8 @@
+import {REPOSITORY} from './github-identity.mjs';
+
 // This file is shared by the main-branch Action and Pages. No addresses, links,
 // HTML, credentials or caller-selected receipt keys are accepted.
 export const OPERATOR = '112800472';
-export const REPO = 'Team-HJD-21/team-hjd-site';
 export const REQUEST = 'tech/operations/mail-request.json';
 export const seoulDate = ms => new Date(ms + 9*3600000).toISOString().slice(0,10);
 const validSha = value => typeof value === 'string' && /^[a-f0-9]{40}$/.test(value);
@@ -59,7 +60,7 @@ export async function noticeForPush(claims,data,fetcher,clock) {
   if (!ownerPush(claims) || typeof data?.dryRun!=='boolean' || data.operator!==true ||
       Object.keys(data).length!==3) throw new Error('Invalid operator request.');
   async function read(sha) {
-    const result=await fetcher(`https://raw.githubusercontent.com/${REPO}/${sha}/${REQUEST}`,
+    const result=await fetcher(`https://raw.githubusercontent.com/${REPOSITORY}/${sha}/${REQUEST}`,
       {redirect:'manual',signal:AbortSignal.timeout(10000)});
     if(!result.ok) throw new Error('Operator request unavailable.');
     const raw=await result.arrayBuffer();

@@ -6,12 +6,26 @@ import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { release, planRelease, validateRecovery, validateRecoveryPush, validateValidatedRun, contextFromEvent, REQUEST_PATH } from './release.mjs';
 
+import { matchesRepository } from '../src/github-identity.mjs';
+
+const repository = {GITHUB_REPOSITORY:'Team-HJD/team-hjd-site', GITHUB_REPOSITORY_ID:'1403035183', GITHUB_REPOSITORY_OWNER_ID:'183283930'};
+test('Actions runs in the pinned repository, including CI after an organization rename', () => {
+  if (process.env.GITHUB_ACTIONS === 'true') {
+    assert.ok(matchesRepository(process.env), 'GitHub repository name or ID changed. Verify the identity and follow tech/docs/RECOVERY.md before publishing.');
+  }
+  assert.ok(matchesRepository(repository));
+  for (const key of Object.keys(repository)) {
+    assert.equal(matchesRepository({...repository, [key]:undefined}), false);
+    assert.equal(matchesRepository({...repository, [key]:'wrong'}), false);
+  }
+});
+
 const scheduled = { id: 'note-2026-11-03-example', date: '2026-11-03', status: 'scheduled', publishAt: '2026-11-03T11:57:00+09:00' };
 const evening = new Date('2026-11-03T12:30:00Z'); // 21:30 KST, still the same publication date.
 const approval = changes => ({ version: 1, requestId: 'recovery-20261103-001', date: scheduled.date, issueId: scheduled.id,
   reason: 'Owner approved recovery of the missed issue.', requestedAt: '2026-11-03T12:25:00Z', expiresAt: '2026-11-03T13:25:00Z',
   allowLate: true, dryRun: false, confirm: 'publish-and-send-once', expectedBaseSha: 'a'.repeat(40), ...changes });
-const pushContext = request => ({ env: { GITHUB_EVENT_NAME: 'push', GITHUB_REPOSITORY: 'Team-HJD-21/team-hjd-site', GITHUB_REF: 'refs/heads/main', GITHUB_SHA: 'b'.repeat(40) },
+const pushContext = request => ({ env: { GITHUB_EVENT_NAME: 'push', ...repository, GITHUB_REF: 'refs/heads/main', GITHUB_SHA: 'b'.repeat(40) },
   event: { ref: 'refs/heads/main', before: 'a'.repeat(40), after: 'b'.repeat(40), deleted: false, forced: false, created: false },
   request, head: 'b'.repeat(40), changedPaths: [REQUEST_PATH] });
 
@@ -45,7 +59,7 @@ test('the legacy allowLate flag no longer prevents a valid same-day evening rele
 });
 
 test('only successful validation of the exact main commit can authorize automatic arming', () => {
-  const env={GITHUB_EVENT_NAME:'workflow_run',GITHUB_REPOSITORY:'Team-HJD-21/team-hjd-site',GITHUB_REF:'refs/heads/main'};
+  const env={GITHUB_EVENT_NAME:'workflow_run',...repository,GITHUB_REF:'refs/heads/main'};
   const run={name:'Validate newsletter',conclusion:'success',event:'push',head_branch:'main',head_repository:{full_name:env.GITHUB_REPOSITORY},head_sha:'a'.repeat(40)};
   const context={env,event:{workflow_run:run},head:run.head_sha};
   assert.deepEqual(validateValidatedRun(context),{write:true,recovery:null,validatedRun:true});
@@ -53,7 +67,7 @@ test('only successful validation of the exact main commit can authorize automati
     assert.throws(()=>validateValidatedRun({...context,event:{workflow_run:{...run,...change}}}));
   }
   assert.throws(()=>validateValidatedRun({...context,head:'b'.repeat(40)}),/advanced/);
-  for(const change of [{GITHUB_REF:'refs/heads/other'},{GITHUB_REPOSITORY:'untrusted/fork'},{GITHUB_EVENT_NAME:'pull_request'}])assert.throws(()=>validateValidatedRun({...context,env:{...env,...change}}));
+  for(const change of [{GITHUB_REF:'refs/heads/other'},{GITHUB_REPOSITORY:'untrusted/fork'},{GITHUB_REPOSITORY_OWNER_ID:'1'},{GITHUB_REPOSITORY_ID:'2'},{GITHUB_EVENT_NAME:'pull_request'}])assert.throws(()=>validateValidatedRun({...context,env:{...env,...change}}));
 });
 
 test('a real successful workflow event needs no second approval file and refuses stale main', async t=>{
@@ -65,8 +79,8 @@ test('a real successful workflow event needs no second approval file and refuses
   await writeFile(join(root,'README.md'),'validated main\n');git(['add','.']);git(['commit','-m','validated']);
   const head=git(['rev-parse','HEAD']);
   const eventPath=join(root,'event.json');
-  await writeFile(eventPath,JSON.stringify({workflow_run:{name:'Validate newsletter',conclusion:'success',event:'push',head_branch:'main',head_repository:{full_name:'Team-HJD-21/team-hjd-site'},head_sha:head}}));
-  const env={GITHUB_EVENT_NAME:'workflow_run',GITHUB_REPOSITORY:'Team-HJD-21/team-hjd-site',GITHUB_REF:'refs/heads/main',GITHUB_EVENT_PATH:eventPath};
+  await writeFile(eventPath,JSON.stringify({workflow_run:{name:'Validate newsletter',conclusion:'success',event:'push',head_branch:'main',head_repository:{full_name:'Team-HJD/team-hjd-site'},head_sha:head}}));
+  const env={GITHUB_EVENT_NAME:'workflow_run',...repository,GITHUB_REF:'refs/heads/main',GITHUB_EVENT_PATH:eventPath};
   assert.deepEqual(await contextFromEvent(project,env),{write:true,recovery:null,validatedRun:true});
   await writeFile(join(root,'README.md'),'newer main\n');git(['add','README.md']);git(['commit','-m','newer']);
   await assert.rejects(contextFromEvent(project,env),/advanced/);
@@ -132,7 +146,7 @@ async function eventFixture(t, eventName, inputs = {}) {
   const directory = await mkdtemp(join(tmpdir(), 'release-event-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const eventPath = join(directory, 'event.json'); await writeFile(eventPath, JSON.stringify({ inputs }));
-  return { project: directory, env: { GITHUB_EVENT_NAME: eventName, GITHUB_EVENT_PATH: eventPath, GITHUB_REF: 'refs/heads/main', GITHUB_REPOSITORY: 'Team-HJD-21/team-hjd-site', GITHUB_RUN_ID: '123456789' } };
+  return { project: directory, env: { GITHUB_EVENT_NAME: eventName, GITHUB_EVENT_PATH: eventPath, GITHUB_REF: 'refs/heads/main', ...repository, GITHUB_RUN_ID: '123456789' } };
 }
 test('cron ignores manual recovery fields and never loads an approval file', async t => {
   const f = await eventFixture(t, 'schedule', { allow_late: 'true', recovery_issue_id: scheduled.id });
@@ -180,7 +194,7 @@ test('actual committed request is read from a real git tree and stale checkout i
   const after = git(['rev-parse', 'HEAD']);
   const eventPath = join(root, 'event.json');
   await writeFile(eventPath, JSON.stringify({ ref: 'refs/heads/main', before, after, forced: false, deleted: false, created: false }));
-  const env = { GITHUB_EVENT_NAME: 'push', GITHUB_REPOSITORY: 'Team-HJD-21/team-hjd-site', GITHUB_REF: 'refs/heads/main', GITHUB_SHA: after, GITHUB_EVENT_PATH: eventPath };
+  const env = { GITHUB_EVENT_NAME: 'push', ...repository, GITHUB_REF: 'refs/heads/main', GITHUB_SHA: after, GITHUB_EVENT_PATH: eventPath };
   const context = await contextFromEvent(project, env, evening);
   assert.equal(context.write, false); assert.equal(context.recovery.issueId, scheduled.id);
   await writeFile(join(root, 'README.md'), 'changed\n'); git(['add', 'README.md']); git(['commit', '-m', 'unrelated']);

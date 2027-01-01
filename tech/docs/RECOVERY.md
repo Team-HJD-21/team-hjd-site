@@ -1,6 +1,15 @@
 # 발행 장애와 안전한 수동 복구
 
-2026년 12월 29일 한국 시각 기준입니다. 기존 정오 목표와 D1/Resend 발송 경로를 유지하며 당일 발행을 우선합니다.
+2027년 1월 1일 한국 시각 기준입니다. 기존 정오 목표와 D1/Resend 발송 경로를 유지하며 당일 발행을 우선합니다.
+
+## 조직명 변경 후 연결 확인
+
+발행이나 모니터가 HTTP 401로 거부되면 메일을 다시 보내지 말고 GitHub와 Cloudflare의 저장소 연결을 먼저 확인합니다.
+
+1. `gh api repos/Team-HJD/team-hjd-site --jq '[.full_name,.owner.id,.id]'`에서 조직 ID `183283930`과 저장소 ID `1403035183`을 대조합니다. 다른 ID라면 중단합니다. 이름만 바뀌었다면 `tech/src/github-identity.mjs`의 이름, 회귀 검사의 예상값, 안내 링크, 두 GPT 예약의 실제 프롬프트와 로컬 origin을 함께 갱신합니다.
+2. GitHub가 서명한 ID 포함 subject와 저장소, main 브랜치, 워크플로 파일, 이벤트 검사를 유지합니다. 예전 조직명이나 리디렉션을 추가 허용하지 않습니다. 원고 검사는 실제 Actions의 저장소 이름과 ID도 대조합니다.
+3. 최신 main에 대한 Validate newsletter와 Cloudflare Pages의 **운영** 배포 성공을 확인합니다. 아래 `receipt_issue_id` 읽기 전용 경로에서 공개된 원래 호의 집계를 확인합니다. release와 service_notice는 생략되어야 합니다. 발송을 시험 목적으로 재실행하지 않습니다.
+4. 최신 checkout에서 로컬 관리 도구를 다시 열어 당일 조회를 실행합니다. monitor-newsletter.yml의 암호화된 보고서가 로컬에서 정상 복호화되는지 확인합니다. 개별 주소와 OIDC 토큰은 로그에 남기지 않습니다.
 
 ## 무엇을 보완했나요?
 
@@ -33,7 +42,7 @@ GitHub Actions 실행 생성, runner 시작, 원고 검사, 상태 커밋, Cloud
 GitHub Actions에서 **Publish newsletter at noon KST → Run workflow → main**을 엽니다. `dry_run=true`를 유지하고 `receipt_issue_id` 하나에 기존 공개 호 ID를 입력합니다. 다른 입력은 전부 기본값입니다. 실행된 job이 `receipt_audit`이고 `release`와 `service_notice`가 skipped인지 확인합니다. 같은 작업은 운영자 CLI에서도 실행할 수 있습니다.
 
 ```sh
-gh workflow run publish-newsletter.yml --repo Team-HJD-21/team-hjd-site --ref main -f dry_run=true -f receipt_issue_id=EXISTING-ISSUE-ID
+gh workflow run publish-newsletter.yml --repo Team-HJD/team-hjd-site --ref main -f dry_run=true -f receipt_issue_id=EXISTING-ISSUE-ID
 ```
 
 조회 시 통신 오류나 일시적인 HTTP 500·502·503·504가 발생하면 5초 뒤, 이어서 15초 뒤에 최대 두 번 다시 읽습니다. 권한 거부, 버전 불일치, 정상 응답은 이 조회 재시도 대상에서 제외합니다. 수락 기록 조회가 성공해도 `remaining>0`이면 운영 조치가 필요하므로 작업 결과가 실패로 남습니다. 실제 발송 POST는 반복하지 않습니다.

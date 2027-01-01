@@ -18,7 +18,7 @@ async function signedToken(overrides={}) {
  const keys=await crypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['sign','verify']);
  const jwk=await crypto.subtle.exportKey('jwk',keys.publicKey);jwk.kid='test';
  const now=Date.parse('2026-11-03T03:00:00Z')/1000;
- const claims={iss:'https://token.actions.githubusercontent.com',aud:SITE,sub:'repo:Team-HJD-21@183283930/team-hjd-site@1403035183:ref:refs/heads/main',repository:'Team-HJD-21/team-hjd-site',repository_id:'1403035183',repository_owner_id:'183283930',ref:'refs/heads/main',workflow_ref:'Team-HJD-21/team-hjd-site/.github/workflows/publish-newsletter.yml@refs/heads/main',iat:now,nbf:now-1,exp:now+300,...overrides};
+ const claims={iss:'https://token.actions.githubusercontent.com',aud:SITE,event_name:'schedule',sub:'repo:Team-HJD@183283930/team-hjd-site@1403035183:ref:refs/heads/main',repository:'Team-HJD/team-hjd-site',repository_id:'1403035183',repository_owner_id:'183283930',ref:'refs/heads/main',workflow_ref:'Team-HJD/team-hjd-site/.github/workflows/publish-newsletter.yml@refs/heads/main',iat:now,nbf:now-1,exp:now+300,...overrides};
  const head=b64(JSON.stringify({alg:'RS256',kid:'test'})),body=b64(JSON.stringify(claims));
  const signature=await crypto.subtle.sign('RSASSA-PKCS1-v1_5',keys.privateKey,Buffer.from(`${head}.${body}`));
  return {token:`${head}.${body}.${b64(signature)}`,jwk,now};
@@ -28,8 +28,8 @@ function fixture({provider='ok',auth,initialTime='2026-11-03T03:00:00Z',priorReq
  const env={DB:db,TOKEN_SECRET:'a'.repeat(48),RESEND_API_KEY:'fake-test-only'};
  const fetcher=async(url,options)=>{
   if(url.includes('/.well-known/jwks'))return Response.json({keys:[auth.jwk]});
-  if(priorFault && (url.startsWith('https://raw.githubusercontent.com/Team-HJD-21/team-hjd-site/')||url.endsWith('/publication.json'))){const fault=await priorFault(url,options);if(fault)return fault;}
-  if(url.startsWith('https://raw.githubusercontent.com/Team-HJD-21/team-hjd-site/'))return Response.json(priorRequest);
+  if(priorFault && (url.startsWith('https://raw.githubusercontent.com/Team-HJD/team-hjd-site/')||url.endsWith('/publication.json'))){const fault=await priorFault(url,options);if(fault)return fault;}
+  if(url.startsWith('https://raw.githubusercontent.com/Team-HJD/team-hjd-site/'))return Response.json(priorRequest);
   if(url.endsWith('/publication.json')&&priorIssue)return Response.json({issues:[priorIssue]});
   if(url.endsWith('/publication.json'))return Response.json({issues:[{id:'note-2026-11-03',date:'2026-11-03',contentVersion:regularTarget.contentVersion,title:'오늘의 글입니다',summary:'게임 개발을 알아볼까요?',url:`${SITE}/2026-11-03/today/`}]});
   assert.equal(url,'https://api.resend.com/emails');sent.push(JSON.parse(options.body));
@@ -100,6 +100,24 @@ test('rate limits are bounded and contain no original IP',async()=>{
  const f=fixture();for(let i=0;i<5;i++)await f.call('/api/subscribe',{...f.consent,email:`reader${i}@example.com`});
  assert.equal((await f.call('/api/subscribe',{...f.consent,email:'last@example.com'})).status,429);
  const rows=await f.db.prepare('SELECT bucket FROM limits').all();assert.ok(rows.results.every(r=>!r.bucket.includes('192.0.2.1')));
+});
+test('publisher OIDC requires the exact immutable identity and a supported event',async()=>{
+ const verify = async (overrides) => {
+  const item = await signedToken(overrides);
+  return verifyActionsToken(item.token, async()=>Response.json({keys:[item.jwk]}), item.now);
+ };
+ for(const event_name of ['schedule','push','workflow_dispatch','workflow_run'])
+  assert.equal(await verify({event_name}),true);
+ const stale='former-owner';
+ for(const change of [
+   {event_name:undefined}, {event_name:'pull_request'}, {event_name:'pull_request_target'},
+   {repository_id:'1'}, {repository_owner_id:'1'}, {repository_id:undefined}, {repository_owner_id:undefined},
+   {repository:`${stale}/team-hjd-site`},
+   {sub:`repo:${stale}@183283930/team-hjd-site@1403035183:ref:refs/heads/main`},
+   {sub:'repo:Team-HJD/team-hjd-site:ref:refs/heads/main'},
+   {workflow_ref:`${stale}/team-hjd-site/.github/workflows/publish-newsletter.yml@refs/heads/main`},
+   {workflow_ref:'Team-HJD/team-hjd-site/.github/workflows/publish-newsletter.yml@refs/heads/other'}
+ ]) assert.equal(await verify(change),false);
 });
 test('Actions OIDC requires a valid signature, audience, main branch and exact workflow',async()=>{
  const valid=await signedToken();const fetcher=async()=>Response.json({keys:[valid.jwk]});assert.equal(await verifyActionsToken(valid.token,fetcher,valid.now),true);
@@ -439,7 +457,7 @@ test('bounded prior preview and connection probe never initialize or clean up pr
  const auth=await signedToken({iat:start,nbf:start-1,exp:start+600,event_name:'push',sha:'b'.repeat(40)});
  const priorRequest={version:1,requestId:'recovery-20261227-readonly',date:PRIOR_ISSUE.approvalDate,priorIssueDate:PRIOR_ISSUE.date,issueId:PRIOR_ISSUE.id,reason:'Test read-only incident recovery',requestedAt:'2026-12-27T20:20:00+09:00',expiresAt:'2026-12-27T21:00:00+09:00',allowLate:true,dryRun:true,confirm:'publish-and-send-once',expectedBaseSha:'a'.repeat(40)};
  const priorIssue={id:PRIOR_ISSUE.id,date:PRIOR_ISSUE.date,title:PRIOR_ISSUE.title,summary:PRIOR_ISSUE.summary,url:SITE+'/'+PRIOR_ISSUE.date+'/'+PRIOR_ISSUE.slug+'/',contentVersion:PRIOR_ISSUE.version};
- const f=fixture({auth,priorRequest,priorIssue,initialTime:new Date(at*1000).toISOString(),priorFault:(url,options)=>{if(url.includes('raw.githubusercontent.com')){if(options.redirect==='error')throw new TypeError('Unsupported redirect mode');assert.equal(options.redirect,'manual');assert.equal(url,`https://raw.githubusercontent.com/Team-HJD-21/team-hjd-site/${'b'.repeat(40)}/tech/operations/release-request.json`);}return null;}});
+ const f=fixture({auth,priorRequest,priorIssue,initialTime:new Date(at*1000).toISOString(),priorFault:(url,options)=>{if(url.includes('raw.githubusercontent.com')){if(options.redirect==='error')throw new TypeError('Unsupported redirect mode');assert.equal(options.redirect,'manual');assert.equal(url,`https://raw.githubusercontent.com/Team-HJD/team-hjd-site/${'b'.repeat(40)}/tech/operations/release-request.json`);}return null;}});
  await f.call('/api/subscribe',f.consent);await f.call('/api/confirm',{token:f.token()});f.advance(start-at);
  await f.db.prepare('INSERT INTO deliveries VALUES(?,?,?,?,?,?)').bind('old-test-receipt','old-test-subscriber','issue','queued','mock',start-31*86400).run();
  await f.db.prepare('INSERT INTO limits VALUES(?,?,?)').bind('expired-test',1,start-1).run();

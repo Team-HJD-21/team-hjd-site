@@ -14,7 +14,7 @@
 ## 운영 주소와 구조
 
 - 운영 사이트는 https://tech.teamhjd.com/ 이며 기본 주소는 https://gambungi-notes.pages.dev/ 입니다.
-- GitHub는 https://github.com/Team-HJD-21/team-hjd-site 의 main 브랜치입니다. 뉴스레터 소스 루트는 tech/입니다.
+- GitHub는 https://github.com/Team-HJD/team-hjd-site 의 main 브랜치입니다. 뉴스레터 소스 루트는 tech/입니다.
 - Cloudflare Pages 프로젝트는 gambungi-notes입니다. Git integration, root=tech, build=npm run build:cloudflare, output=dist를 사용합니다. 회사 홈페이지의 기존 GitHub Pages 배포는 별도입니다.
 - 글 목록 /, 글 탐색 /tags/, 구독하기 /subscribe/를 별도 페이지로 제공합니다. 탐색에서 분야·엔진·언어 태그와 검색어를 조합할 수 있습니다. 동의·인증·해지 안내는 /subscription/ 아래에 있습니다.
 - 2026년 11월 3일 첫 정식 글은 ‘먼저 움직이고, 과거를 고칩니다’입니다. 예전 경로 호환을 위해 ID frame-2026-11-02와 slug client-side-prediction은 유지했습니다. 새 호에서 이 예외를 따라 날짜를 어긋나게 만들지 않습니다.

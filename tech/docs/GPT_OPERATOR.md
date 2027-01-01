@@ -13,9 +13,9 @@
 
 ## 요청하는 경로
 
-1. 저장소는 Team-HJD-21/team-hjd-site, 브랜치는 main, 파일은 [tech/operations/mail-request.json](https://github.com/Team-HJD-21/team-hjd-site/edit/main/tech/operations/mail-request.json) 하나입니다. 개인 주소·수신자 목록·토큰·내부 전용 사유·비공개 문안은 절대 입력하지 않습니다. **저장소와 커밋 이력은 공개됩니다.** 맞춤 공지와 사과문은 먼저 채팅에서 다듬고 공개 저장소에 이 문안을 올려도 된다는 동의를 받은 뒤에만 미리보기를 만듭니다.
+1. 저장소는 Team-HJD/team-hjd-site, 브랜치는 main, 파일은 [tech/operations/mail-request.json](https://github.com/Team-HJD/team-hjd-site/edit/main/tech/operations/mail-request.json) 하나입니다. 개인 주소·수신자 목록·토큰·내부 전용 사유·비공개 문안은 절대 입력하지 않습니다. **저장소와 커밋 이력은 공개됩니다.** 맞춤 공지와 사과문은 먼저 채팅에서 다듬고 공개 저장소에 이 문안을 올려도 된다는 동의를 받은 뒤에만 미리보기를 만듭니다.
 2. 기존 운영자 계정의 GitHub 연결에서 최신 main SHA와 파일의 blob SHA를 확인합니다. update_file 또는 해당 SHA를 부모로 한 단일 파일 커밋과 비강제 참조 갱신을 사용합니다. 커밋 제목은 아래 각 단계와 완전히 같아야 합니다. 본문, 다른 변경, 병합 커밋을 섞지 않습니다. 권한·브랜치 보호로 차단되면 변경하지 말고 알립니다.
-3. [발행 작업](https://github.com/Team-HJD-21/team-hjd-site/actions/workflows/publish-newsletter.yml)에서 정확한 커밋 SHA의 push 실행과 operator_mail job을 찾습니다. 첫 번째 실행의 최종 상태와 로그만 읽습니다. 정규 release나 과거 service_notice의 성공·생략은 이 요청의 실행 증거가 아닙니다. 연결 도구가 지원하면 공식 GitHub API의 /repos/Team-HJD-21/team-hjd-site/actions/runs?head_sha=해당SHA 와 해당 run의 jobs를 조회합니다. 대기 중이면 추가 요청을 넣지 않습니다.
+3. [발행 작업](https://github.com/Team-HJD/team-hjd-site/actions/workflows/publish-newsletter.yml)에서 정확한 커밋 SHA의 push 실행과 operator_mail job을 찾습니다. 첫 번째 실행의 최종 상태와 로그만 읽습니다. 정규 release나 과거 service_notice의 성공·생략은 이 요청의 실행 증거가 아닙니다. 연결 도구가 지원하면 공식 GitHub API의 /repos/Team-HJD/team-hjd-site/actions/runs?head_sha=해당SHA 와 해당 run의 jobs를 조회합니다. 대기 중이면 추가 요청을 넣지 않습니다.
 
 아래 예시에서는 꺾쇠 없이 실제 원래 ID와 시각을 입력합니다. 명령에 받는 주소, 임의 링크, HTML, 발송 키, 첨부 파일은 사용할 수 없습니다.
 
