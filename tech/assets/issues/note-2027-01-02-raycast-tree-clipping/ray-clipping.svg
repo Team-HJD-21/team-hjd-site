@@ -6,18 +6,18 @@
 <rect x="76" y="51" width="90" height="70" rx="4" fill="none" stroke="#b5c0c6" stroke-dasharray="5 4"/>
 <rect x="226" y="51" width="90" height="70" rx="4" fill="none" stroke="#b5c0c6" stroke-dasharray="5 4"/>
 <text x="121" y="48" text-anchor="middle">L</text><text x="271" y="48" text-anchor="middle">R</text>
-<rect x="76" y="66" width="30" height="36" rx="2" fill="#40545e"/><text x="91" y="89" text-anchor="middle">A</text><rect x="136" y="66" width="30" height="36" rx="2" fill="#40545e"/><text x="151" y="89" text-anchor="middle">B</text><rect x="226" y="66" width="30" height="36" rx="2" fill="#40545e"/><text x="241" y="89" text-anchor="middle">C</text><rect x="286" y="66" width="30" height="36" rx="2" fill="#40545e"/><text x="301" y="89" text-anchor="middle">D</text>
-<path d="M16 110H376l-8 -5m8 5l-8 5" stroke="#d9eea6" stroke-width="2" fill="none"/>
+<rect x="76" y="66" width="30" height="36" rx="2" fill="#40545e"/><text x="91" y="80" text-anchor="middle">A</text><rect x="136" y="66" width="30" height="36" rx="2" fill="#40545e"/><text x="151" y="80" text-anchor="middle">B</text><rect x="226" y="66" width="30" height="36" rx="2" fill="#40545e"/><text x="241" y="80" text-anchor="middle">C</text><rect x="286" y="66" width="30" height="36" rx="2" fill="#40545e"/><text x="301" y="80" text-anchor="middle">D</text>
+<path d="M16 94H376l-8 -5m8 5l-8 5" stroke="#d9eea6" stroke-width="2" fill="none"/>
 <text x="16" y="139" text-anchor="start" fill="#b5c0c6">0</text><text x="76" y="139" text-anchor="middle" fill="#b5c0c6">2</text><text x="136" y="139" text-anchor="middle" fill="#b5c0c6">4</text><text x="226" y="139" text-anchor="middle" fill="#b5c0c6">7</text><text x="286" y="139" text-anchor="middle" fill="#b5c0c6">9</text><text x="376" y="139" text-anchor="end" fill="#b5c0c6">12</text>
 <rect x="10" y="164" width="370" height="166" rx="8" fill="#1c2a34"/>
 <text x="22" y="188" font-size="16" font-weight="bold">After: 2 m</text>
 <rect x="76" y="207" width="90" height="72" rx="4" fill="none" stroke="#b5c0c6" stroke-dasharray="5 4"/>
 <rect x="226" y="207" width="90" height="72" rx="4" fill="none" stroke="#b5c0c6" stroke-dasharray="5 4" opacity=".5"/>
 <text x="121" y="203" text-anchor="middle">L</text><text x="271" y="203" text-anchor="middle" fill="#b5c0c6">R: skip</text>
-<rect x="76" y="222" width="30" height="36" rx="2" fill="#d9eea6"/><text x="91" y="245" text-anchor="middle" fill="#0d161c">A</text>
-<rect x="136" y="222" width="30" height="36" rx="2" fill="#40545e" opacity=".5"/><text x="151" y="245" text-anchor="middle" fill="#b5c0c6">B</text><rect x="226" y="222" width="30" height="36" rx="2" fill="#40545e" opacity=".5"/><text x="241" y="245" text-anchor="middle" fill="#b5c0c6">C</text><rect x="286" y="222" width="30" height="36" rx="2" fill="#40545e" opacity=".5"/><text x="301" y="245" text-anchor="middle" fill="#b5c0c6">D</text>
-<path d="M16 266H76" stroke="#d9eea6" stroke-width="3"/><circle cx="76" cy="266" r="4" fill="#d9eea6"/>
-<path d="M80 266H376" stroke="#b5c0c6" stroke-dasharray="3 5" opacity=".45"/>
+<rect x="76" y="222" width="30" height="36" rx="2" fill="#d9eea6"/><text x="91" y="235" text-anchor="middle" fill="#0d161c">A</text>
+<rect x="136" y="222" width="30" height="36" rx="2" fill="#40545e" opacity=".5"/><text x="151" y="235" text-anchor="middle" fill="#b5c0c6">B</text><rect x="226" y="222" width="30" height="36" rx="2" fill="#40545e" opacity=".5"/><text x="241" y="235" text-anchor="middle" fill="#b5c0c6">C</text><rect x="286" y="222" width="30" height="36" rx="2" fill="#40545e" opacity=".5"/><text x="301" y="235" text-anchor="middle" fill="#b5c0c6">D</text>
+<path d="M16 250H76" stroke="#d9eea6" stroke-width="3"/><circle cx="76" cy="250" r="4" fill="#d9eea6"/>
+<path d="M80 250H376" stroke="#b5c0c6" stroke-dasharray="3 5" opacity=".45"/>
 <text x="16" y="295" fill="#b5c0c6">0</text><text x="76" y="295" fill="#d9eea6" text-anchor="middle">2 m</text>
 <text x="22" y="316" fill="#d9eea6">A: confirmed hit</text><text x="367" y="316" fill="#b5c0c6" text-anchor="end">B, C, D: no exact test</text>
 </g></svg>
