@@ -1201,5 +1201,18 @@
       "affine shear",
       "transform skew"
     ]
+  },
+  {
+    "id": "raycast-tree-clipping",
+    "group": "기법·원리",
+    "ko": "계층 레이캐스트 길이 제한",
+    "en": "Hierarchical Raycast Clipping",
+    "aliases": [
+      "광선 길이 제한",
+      "레이캐스트 클리핑",
+      "ray clipping",
+      "BVH ray traversal",
+      "closest hit pruning"
+    ]
   }
 ]
