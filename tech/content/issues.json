@@ -1394,7 +1394,7 @@
     "question": "가장 가까운 충돌체 하나만 필요한데 왜 끝까지 검사할까요?",
     "summary": "가장 가까운 실제 충돌점보다 멀리 있는 경계는 더 검사할 필요가 없습니다. AABB 계층을 따라 광선의 최대 거리를 줄이면 정확한 결과를 유지하면서 불필요한 후보를 건너뛸 수 있습니다.",
     "date": "2027-01-02",
-    "status": "scheduled",
+    "status": "published",
     "publishAt": "2027-01-02T11:57:00+09:00",
     "source": "content/issues/note-2027-01-02-raycast-tree-clipping.md",
     "assetDirectory": "assets/issues/note-2027-01-02-raycast-tree-clipping",
@@ -1408,6 +1408,7 @@
       "bounding-volumes",
       "raycast-tree-clipping",
       "technical-explainer"
-    ]
+    ],
+    "publishedAt": "2027-01-02T02:57:00.055Z"
   }
 ]
